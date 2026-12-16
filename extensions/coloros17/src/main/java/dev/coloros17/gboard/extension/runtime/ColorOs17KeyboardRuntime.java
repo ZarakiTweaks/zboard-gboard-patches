@@ -251,6 +251,36 @@ public final class ColorOs17KeyboardRuntime {
                     && !(micCanary.getDrawable() instanceof CouiVectorIcons.CouiIconDrawable)) {
                 canaryStale = true;
             }
+            if (!canaryStale) {
+                ImageView entryCanary = state.entryIconCanary != null ? state.entryIconCanary.get() : null;
+                if (entryCanary != null && entryCanary.isAttachedToWindow()
+                        && !(entryCanary.getDrawable() instanceof CouiVectorIcons.CouiIconDrawable)) {
+                    canaryStale = true;
+                }
+            }
+            if (!canaryStale) {
+                ImageView shiftCanary = state.shiftIconCanary != null ? state.shiftIconCanary.get() : null;
+                if (shiftCanary != null && shiftCanary.isAttachedToWindow()
+                        && !(shiftCanary.getDrawable() instanceof CouiVectorIcons.CouiIconDrawable)) {
+                    canaryStale = true;
+                }
+            }
+            if (!canaryStale) {
+                ImageView actionCanary = state.actionIconCanary != null ? state.actionIconCanary.get() : null;
+                if (actionCanary != null && actionCanary.isAttachedToWindow()
+                        && !(actionCanary.getDrawable() instanceof CouiVectorIcons.CouiIconDrawable)) {
+                    canaryStale = true;
+                }
+            }
+            if (!canaryStale) {
+                TextView caseCanary = state.letterCaseCanary != null ? state.letterCaseCanary.get() : null;
+                if (caseCanary != null && caseCanary.isAttachedToWindow()) {
+                    boolean nowUpper = isTextViewUppercase(caseCanary);
+                    if (nowUpper != state.appliedLettersUppercase) {
+                        canaryStale = true;
+                    }
+                }
+            }
         }
 
         if (!state.structureDirty
@@ -505,6 +535,13 @@ public final class ColorOs17KeyboardRuntime {
         state.tintCanary = null;
         state.iconTintCanary = null;
         state.micIconCanary = null;
+        state.entryIconCanary = null;
+        state.shiftIconCanary = null;
+        state.actionIconCanary = null;
+        state.letterCaseCanary = null;
+
+        boolean lettersUppercase = detectLettersUppercase(state);
+        state.appliedLettersUppercase = lettersUppercase;
 
         // 1. Apply authentic ColorOS 17 breathing room at top & user-configurable side padding (width)
         applyRootTopBreathingRoom(root, density, state);
@@ -561,7 +598,7 @@ public final class ColorOs17KeyboardRuntime {
                         makeInnerSurfaceTransparent(v, state);
                     }
                     if (t.tag.contains(".keyboard-header-area")) {
-                        styleHeaderDescendants(v, forceTextColors, cfg.oppoIconsEnabled,
+                        styleHeaderDescendants(v, forceTextColors, cfg.oppoIconsEnabled, lettersUppercase,
                                 keyTypeface, iconColor, palette.secondaryText, density, state);
                     }
                     break;
@@ -570,7 +607,7 @@ public final class ColorOs17KeyboardRuntime {
                     applyGlassKey(v, CouiGlassKeyDrawable.ROLE_LETTER,
                             palette.letterKeyFill, palette.modifierActivatedFill,
                             keyRadiusPx, keyLine, keyGlow, false, palette, density, state);
-                    styleKeyContent(v, false, forceTextColors, cfg, keyTypeface,
+                    styleKeyContent(v, false, forceTextColors, lettersUppercase, cfg, keyTypeface,
                             palette.primaryText, palette.secondaryText, density, state);
                     break;
 
@@ -578,7 +615,7 @@ public final class ColorOs17KeyboardRuntime {
                     applyGlassKey(v, CouiGlassKeyDrawable.ROLE_MODIFIER,
                             palette.modifierKeyFill, palette.modifierActivatedFill,
                             keyRadiusPx, keyLine * 0.90f, keyGlow * 0.85f, false, palette, density, state);
-                    styleKeyContent(v, false, forceTextColors, cfg, keyTypeface,
+                    styleKeyContent(v, false, forceTextColors, lettersUppercase, cfg, keyTypeface,
                             palette.primaryText, palette.secondaryText, density, state);
                     break;
 
@@ -586,7 +623,7 @@ public final class ColorOs17KeyboardRuntime {
                     applyGlassKey(v, CouiGlassKeyDrawable.ROLE_SPACE,
                             palette.spaceKeyFill, palette.modifierActivatedFill,
                             keyRadiusPx, keyLine, keyGlow, cfg.spacebarWaveformEnabled, palette, density, state);
-                    styleKeyContent(v, true, forceTextColors, cfg, keyTypeface,
+                    styleKeyContent(v, true, forceTextColors, lettersUppercase, cfg, keyTypeface,
                             palette.secondaryText, palette.secondaryText, density, state);
                     break;
 
@@ -614,10 +651,10 @@ public final class ColorOs17KeyboardRuntime {
                             palette.circlePillFill, palette.modifierActivatedFill,
                             999f, circleLine, circleGlow, false, palette, density, state);
                     if (forceTextColors) {
-                        styleKeyContent(pillTarget, false, true, cfg, keyTypeface,
+                        styleKeyContent(pillTarget, false, true, lettersUppercase, cfg, keyTypeface,
                                 palette.primaryText, palette.secondaryText, density, state);
                     } else if (cfg.oppoIconsEnabled) {
-                        applyOppoIconsInScope(pillTarget, iconColor, density, state);
+                        applyOppoIconsInScope(pillTarget, iconColor, lettersUppercase, density, state);
                     }
                     break;
                 }
@@ -630,7 +667,7 @@ public final class ColorOs17KeyboardRuntime {
                             palette.chipFill, palette.modifierActivatedFill,
                             chipRadius,
                             keyLine * 0.9f, keyGlow * 0.85f, false, palette, density, state);
-                    styleKeyContent(v, false, forceTextColors, cfg, keyTypeface,
+                    styleKeyContent(v, false, forceTextColors, lettersUppercase, cfg, keyTypeface,
                             palette.primaryText, palette.secondaryText, density, state);
                     break;
                 }
@@ -641,7 +678,8 @@ public final class ColorOs17KeyboardRuntime {
                     break;
 
                 case KIND_ACTION_FG:
-                    tintActionForeground(v, palette.enterForeground, keyTypeface, state);
+                    tintActionForeground(v, palette.enterForeground, cfg.oppoIconsEnabled,
+                            keyTypeface, density, state);
                     break;
             }
         }
@@ -763,10 +801,10 @@ public final class ColorOs17KeyboardRuntime {
         // Sort by existing left edge so user's custom drag order is always preserved
         Collections.sort(items, (a, b) -> Integer.compare(a.getLeft(), b.getLeft()));
 
-        int slotW = Math.round(47f * density);
+        int slotW = Math.round(48.5f * density);
         int availW = barW - bar.getPaddingLeft() - bar.getPaddingRight();
         if (count * slotW > availW) {
-            slotW = Math.max(Math.round(39f * density), availW / count);
+            slotW = Math.max(Math.round(40.5f * density), availW / count);
         }
         // Pack right up beside the Mic button so [Translate] [Clipboard] [Mic] have identical ~8dp gaps!
         int rightEdge = barW - bar.getPaddingRight() + Math.round(2f * density);
@@ -957,18 +995,15 @@ public final class ColorOs17KeyboardRuntime {
             Rect visualInset = extractVisualInset(current, role, density);
             if (isPrimaryKey && role != CouiGlassKeyDrawable.ROLE_CIRCLE_PILL
                     && visualInset.isEmpty() && (current == null || current.getAlpha() == 0)) {
-                int hx = Math.round(3.0f * density);
-                int vy = Math.round(5.0f * density);
+                int hx = Math.round(2.0f * density);
+                int vy = Math.round(3.8f * density);
                 visualInset.set(hx, vy, hx, vy);
-            } else if (role == CouiGlassKeyDrawable.ROLE_LETTER || role == CouiGlassKeyDrawable.ROLE_MODIFIER) {
-                // Subtle breathing-room refinement matching ColorOS 17 reference key proportions
-                // without shrinking Gboard's touch hitbox!
-                int extraH = Math.round(0.65f * density);
-                int extraV = Math.round(1.1f * density);
-                visualInset.left += extraH;
-                visualInset.right += extraH;
-                visualInset.top += extraV;
-                visualInset.bottom += extraV;
+            } else if (role == CouiGlassKeyDrawable.ROLE_LETTER
+                    || role == CouiGlassKeyDrawable.ROLE_MODIFIER
+                    || role == CouiGlassKeyDrawable.ROLE_SPACE) {
+                // Tighten inter-key horizontal & vertical gaps to match Breeno's airy-yet-compact
+                // ~1.36% horizontal / ~1.22% vertical proportions without altering Gboard hitboxes!
+                tightenKeyVisualInset(visualInset, density);
             }
             Rect pad = new Rect();
             boolean hasPad = current != null && current.getPadding(pad);
@@ -998,6 +1033,17 @@ public final class ColorOs17KeyboardRuntime {
                 palette.keyShadowColor,
                 showSpacebarWaveform,
                 palette.configVersion);
+    }
+
+    private static void tightenKeyVisualInset(Rect inset, float density) {
+        int minH = Math.round(2.05f * density);
+        int minV = Math.round(3.5f * density);
+        int reduceH = Math.round(0.90f * density);
+        int reduceV = Math.round(1.05f * density);
+        if (inset.left > minH) inset.left = Math.max(minH, inset.left - reduceH);
+        if (inset.right > minH) inset.right = Math.max(minH, inset.right - reduceH);
+        if (inset.top > minV) inset.top = Math.max(minV, inset.top - reduceV);
+        if (inset.bottom > minV) inset.bottom = Math.max(minV, inset.bottom - reduceV);
     }
 
     private static void clearBackgroundTint(View view, SessionState state) {
@@ -1042,6 +1088,7 @@ public final class ColorOs17KeyboardRuntime {
                     Drawable orig = (currentImg instanceof CouiActionKeyDrawable act)
                             ? act.getOriginal() : currentImg;
                     Rect visualInset = extractVisualInset(orig, CouiGlassKeyDrawable.ROLE_LETTER, density);
+                    tightenKeyVisualInset(visualInset, density);
                     Rect pad = new Rect();
                     boolean hasPad = orig != null && orig.getPadding(pad);
                     glass = new CouiGlassKeyDrawable(
@@ -1130,20 +1177,28 @@ public final class ColorOs17KeyboardRuntime {
         // Also style foreground icon/label inside the Enter SoftKeyView
         if (view instanceof ViewGroup vg) {
             for (int i = 0, c = vg.getChildCount(); i < c; i++) {
-                tintActionForeground(vg.getChildAt(i), palette.enterForeground, keyTypeface, state);
+                tintActionForeground(vg.getChildAt(i), palette.enterForeground,
+                        cfg.oppoIconsEnabled, keyTypeface, density, state);
             }
         }
         if (view.getParent() instanceof ViewGroup parent) {
             for (int i = 0, c = parent.getChildCount(); i < c; i++) {
                 View sibling = parent.getChildAt(i);
                 if (sibling != view) {
-                    tintActionForeground(sibling, palette.enterForeground, keyTypeface, state);
+                    tintActionForeground(sibling, palette.enterForeground,
+                            cfg.oppoIconsEnabled, keyTypeface, density, state);
                 }
             }
         }
     }
 
-    private static void tintActionForeground(View view, int fgColor, Typeface typeface, SessionState state) {
+    private static void tintActionForeground(
+            View view,
+            int fgColor,
+            boolean oppoIconsEnabled,
+            Typeface typeface,
+            float density,
+            SessionState state) {
         if (view instanceof TextView tv) {
             tv.setTextColor(fgColor);
             applyKeyTypeface(tv, typeface, state);
@@ -1152,13 +1207,61 @@ public final class ColorOs17KeyboardRuntime {
             if (tag instanceof String s && s.contains(".background-icon")) return;
             Drawable d = img.getDrawable();
             if (d instanceof CouiActionKeyDrawable || d instanceof CouiGlassKeyDrawable) return;
+            if (oppoIconsEnabled && tryApplyActionIcon(img, fgColor, density, state)) {
+                return;
+            }
             img.setImageTintList(ColorStateList.valueOf(fgColor));
             img.setColorFilter(fgColor, PorterDuff.Mode.SRC_IN);
         } else if (view instanceof ViewGroup group) {
             for (int i = 0, c = group.getChildCount(); i < c; i++) {
-                tintActionForeground(group.getChildAt(i), fgColor, typeface, state);
+                tintActionForeground(group.getChildAt(i), fgColor, oppoIconsEnabled,
+                        typeface, density, state);
             }
         }
+    }
+
+    private static boolean tryApplyActionIcon(
+            ImageView img,
+            int fgColor,
+            float density,
+            SessionState state) {
+        String desc = resolveKeyContentDescription(img);
+        int iconType = 0;
+        float sizeDp = 23f;
+        if (desc.contains("search")) {
+            iconType = CouiVectorIcons.ICON_SEARCH;
+            sizeDp = 23f;
+        } else if (desc.contains("done")) {
+            iconType = CouiVectorIcons.ICON_DONE;
+            sizeDp = 23.5f;
+        } else if (desc.contains("next") || desc.equals("go")) {
+            iconType = CouiVectorIcons.ICON_NEXT;
+            sizeDp = 23f;
+        } else if (desc.contains("enter") || desc.contains("return")
+                || desc.contains("newline") || desc.contains("new line") || desc.contains("line")) {
+            iconType = CouiVectorIcons.ICON_RETURN;
+            sizeDp = 23.5f;
+        }
+        if (iconType == 0) return false;
+
+        state.actionIconCanary = new WeakReference<>(img);
+        Drawable cur = img.getDrawable();
+        if (cur instanceof CouiVectorIcons.CouiIconDrawable existing && existing.getIconType() == iconType) {
+            existing.setIconColor(fgColor);
+            img.clearColorFilter();
+            img.setImageTintList(null);
+            return true;
+        }
+        if (!state.replacedIconDrawables.containsKey(img)) {
+            state.replacedIconDrawables.put(img, cur);
+        }
+        if (!state.originalImageTints.containsKey(img)) {
+            state.originalImageTints.put(img, img.getImageTintList());
+        }
+        img.clearColorFilter();
+        img.setImageTintList(null);
+        img.setImageDrawable(CouiVectorIcons.create(iconType, density, fgColor, sizeDp));
+        return true;
     }
 
     private static View resolveCirclePillTarget(View iconOrPill, String tag, float density) {
@@ -1215,6 +1318,7 @@ public final class ColorOs17KeyboardRuntime {
             View keyBgView,
             boolean isSpaceBar,
             boolean forceTextColors,
+            boolean lettersUppercase,
             ColorOs17Prefs.Config cfg,
             Typeface keyTypeface,
             int primaryColor,
@@ -1236,7 +1340,7 @@ public final class ColorOs17KeyboardRuntime {
                 }
             }
         }
-        styleKeyScopeRecursive(scope, keyBgView, isSpaceBar, forceTextColors, cfg,
+        styleKeyScopeRecursive(scope, keyBgView, isSpaceBar, forceTextColors, lettersUppercase, cfg,
                 keyTypeface, primaryColor, secondaryColor, density, state);
     }
 
@@ -1245,6 +1349,7 @@ public final class ColorOs17KeyboardRuntime {
             View keyBgView,
             boolean isSpaceBar,
             boolean forceTextColors,
+            boolean lettersUppercase,
             ColorOs17Prefs.Config cfg,
             Typeface keyTypeface,
             int primaryColor,
@@ -1294,8 +1399,8 @@ public final class ColorOs17KeyboardRuntime {
             if (isBackgroundOrBorderImageView(img, view == keyBgView, tag, isSpaceBar)) {
                 return;
             }
-            // Swap native ColorOS 17 outline icons (Shift, Backspace, Emoji, Mic) when enabled
-            if (cfg.oppoIconsEnabled && tryApplyOppoIcon(img, tag, primaryColor, density, state)) {
+            // Swap native ColorOS 17 outline icons (Toolbox, Shift/Caps, Backspace, Emoji, Mic)
+            if (cfg.oppoIconsEnabled && tryApplyOppoIcon(img, tag, primaryColor, lettersUppercase, density, state)) {
                 return;
             }
             if (forceTextColors) {
@@ -1311,7 +1416,7 @@ public final class ColorOs17KeyboardRuntime {
         } else if (view instanceof ViewGroup group) {
             for (int i = 0, c = group.getChildCount(); i < c; i++) {
                 styleKeyScopeRecursive(group.getChildAt(i), keyBgView, isSpaceBar, forceTextColors,
-                        cfg, keyTypeface, primaryColor, secondaryColor, density, state);
+                        lettersUppercase, cfg, keyTypeface, primaryColor, secondaryColor, density, state);
             }
         }
     }
@@ -1326,40 +1431,122 @@ public final class ColorOs17KeyboardRuntime {
         }
     }
 
-    private static void applyOppoIconsInScope(View view, int iconColor, float density, SessionState state) {
+    private static void applyOppoIconsInScope(
+            View view,
+            int iconColor,
+            boolean lettersUppercase,
+            float density,
+            SessionState state) {
         if (view == null || view.getVisibility() != View.VISIBLE) return;
         if (view instanceof ImageView img) {
             Object rawTag = view.getTag();
             String tag = rawTag instanceof String s ? s : "";
-            tryApplyOppoIcon(img, tag, iconColor, density, state);
+            tryApplyOppoIcon(img, tag, iconColor, lettersUppercase, density, state);
         } else if (view instanceof ViewGroup vg) {
             for (int i = 0, c = vg.getChildCount(); i < c; i++) {
-                applyOppoIconsInScope(vg.getChildAt(i), iconColor, density, state);
+                applyOppoIconsInScope(vg.getChildAt(i), iconColor, lettersUppercase, density, state);
             }
         }
     }
 
+    private static boolean detectLettersUppercase(SessionState state) {
+        for (int i = 0, n = state.targets.size(); i < n; i++) {
+            TaggedTarget t = state.targets.get(i);
+            if (t.kind != KIND_LETTER_KEY) continue;
+            View v = t.view.get();
+            if (v == null || !v.isAttachedToWindow()) continue;
+            TextView tv = findFirstPrimaryLetterTextView(v);
+            if (tv != null) {
+                state.letterCaseCanary = new WeakReference<>(tv);
+                return isTextViewUppercase(tv);
+            }
+        }
+        return false;
+    }
+
+    private static TextView findFirstPrimaryLetterTextView(View view) {
+        if (view == null || view.getVisibility() != View.VISIBLE) return null;
+        if (view instanceof TextView tv) {
+            Object rawTag = tv.getTag();
+            String tag = rawTag instanceof String s ? s : "";
+            if (!tag.contains(".label.secondary") && !tag.contains("sub_label")) {
+                CharSequence cs = tv.getText();
+                if (cs != null && cs.length() == 1 && Character.isLetter(cs.charAt(0))) {
+                    return tv;
+                }
+            }
+            return null;
+        }
+        if (view instanceof ViewGroup vg) {
+            for (int i = 0, c = vg.getChildCount(); i < c; i++) {
+                TextView found = findFirstPrimaryLetterTextView(vg.getChildAt(i));
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    private static boolean isTextViewUppercase(TextView tv) {
+        CharSequence cs = tv.getText();
+        if (cs == null || cs.length() == 0) return false;
+        return Character.isUpperCase(cs.charAt(0));
+    }
+
     /**
-     * Replaces Gboard's stock Material Mic, Emoji, Shift, and Backspace icons with crisp,
-     * pixel-calibrated ColorOS 17 outline vector drawables while leaving Gboard's toolbox grid
-     * icon and voice animation rings untouched.
+     * Replaces Gboard's stock Material Toolbox, Mic, Emoji, 3-state Shift/CapsLock, and Backspace
+     * icons with crisp, pixel-calibrated ColorOS 17 outline vector drawables.
      */
     private static boolean tryApplyOppoIcon(
             ImageView img,
             String tag,
             int iconColor,
+            boolean lettersUppercase,
             float density,
             SessionState state) {
         int iconType = 0;
         float sizeDp = 21f;
 
-        if (tag.contains(".icon.for-header-icon.for-mic")) {
+        if (tag.contains(".icon.for-access-point-icon.entry")) {
+            // Authentic Breeno top-left briefcase/toolbox icon
+            iconType = CouiVectorIcons.ICON_TOOLBOX;
+            sizeDp = 22.5f;
+            state.entryIconCanary = new WeakReference<>(img);
+        } else if (tag.contains(".icon.for-header-icon.for-mic")) {
             iconType = CouiVectorIcons.ICON_MIC;
             sizeDp = 22.5f;
             state.micIconCanary = new WeakReference<>(img);
-        } else if (tag.contains(".for-shift-key")) {
-            iconType = CouiVectorIcons.ICON_SHIFT;
+        } else if (tag.contains(".for-capslock-key") || tag.contains(".for-shift-key")) {
+            // 3-state Shift / Shifted / Caps Lock detection (layout tag + contentDescription + letter case)
+            String desc = resolveKeyContentDescription(img);
+            boolean parentCapsTag = false;
+            boolean parentSelected = false;
+            if (img.getParent() instanceof View parent) {
+                Object pt = parent.getTag();
+                if (pt instanceof String ps && ps.contains(".for-capslock-active")) {
+                    parentCapsTag = true;
+                }
+                parentSelected = parent.isSelected();
+            }
+            boolean isCapsLocked = tag.contains(".for-capslock-active")
+                    || parentCapsTag
+                    || desc.contains("caps")
+                    || desc.contains("lock")
+                    || img.isSelected()
+                    || parentSelected;
+            boolean isShifted = lettersUppercase
+                    || desc.contains("shift on")
+                    || desc.contains("upper")
+                    || img.isActivated();
+
+            if (isCapsLocked) {
+                iconType = CouiVectorIcons.ICON_SHIFT_LOCKED;
+            } else if (isShifted) {
+                iconType = CouiVectorIcons.ICON_SHIFT_ON;
+            } else {
+                iconType = CouiVectorIcons.ICON_SHIFT;
+            }
             sizeDp = 24.5f;
+            state.shiftIconCanary = new WeakReference<>(img);
         } else if (isNavBackIcon(img)) {
             iconType = CouiVectorIcons.ICON_BACK_ARROW;
             sizeDp = 22.5f;
@@ -1465,6 +1652,7 @@ public final class ColorOs17KeyboardRuntime {
             View view,
             boolean forceTextColors,
             boolean oppoIconsEnabled,
+            boolean lettersUppercase,
             Typeface keyTypeface,
             int primaryColor,
             int secondaryColor,
@@ -1485,7 +1673,7 @@ public final class ColorOs17KeyboardRuntime {
                 tv.setTextColor(primaryColor);
             }
         } else if (view instanceof ImageView img) {
-            if (oppoIconsEnabled && tryApplyOppoIcon(img, tag, primaryColor, density, state)) {
+            if (oppoIconsEnabled && tryApplyOppoIcon(img, tag, primaryColor, lettersUppercase, density, state)) {
                 return;
             }
             if (forceTextColors && !isBackgroundOrBorderImageView(img, false, tag, false)) {
@@ -1498,7 +1686,7 @@ public final class ColorOs17KeyboardRuntime {
         } else if (view instanceof ViewGroup group) {
             for (int i = 0, c = group.getChildCount(); i < c; i++) {
                 styleHeaderDescendants(group.getChildAt(i), forceTextColors, oppoIconsEnabled,
-                        keyTypeface, primaryColor, secondaryColor, density, state);
+                        lettersUppercase, keyTypeface, primaryColor, secondaryColor, density, state);
             }
         }
     }
@@ -1580,7 +1768,7 @@ public final class ColorOs17KeyboardRuntime {
             }
         }
         if (role == CouiGlassKeyDrawable.ROLE_CIRCLE_PILL && out.isEmpty()) {
-            int p = Math.round(1.5f * density);
+            int p = Math.round(0.5f * density);
             out.set(p, p, p, p);
         }
         return out;
@@ -1737,6 +1925,11 @@ public final class ColorOs17KeyboardRuntime {
         state.tintCanary = null;
         state.iconTintCanary = null;
         state.micIconCanary = null;
+        state.entryIconCanary = null;
+        state.shiftIconCanary = null;
+        state.actionIconCanary = null;
+        state.letterCaseCanary = null;
+        state.appliedLettersUppercase = false;
         state.targets.clear();
         state.wrapperClearTargets.clear();
         state.bodyAreas.clear();
@@ -1799,10 +1992,15 @@ public final class ColorOs17KeyboardRuntime {
         WeakReference<TextView> tintCanary;
         WeakReference<ImageView> iconTintCanary;
         WeakReference<ImageView> micIconCanary;
+        WeakReference<ImageView> entryIconCanary;
+        WeakReference<ImageView> shiftIconCanary;
+        WeakReference<ImageView> actionIconCanary;
+        WeakReference<TextView> letterCaseCanary;
 
         boolean structureDirty = true;
         boolean hiding;
         boolean wasApplied;
+        boolean appliedLettersUppercase;
         Runnable hideCleanup;
 
         int appliedConfigVersion = -1;

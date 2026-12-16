@@ -163,13 +163,13 @@ public final class ColorOs17Palette {
                     enterFg,
                     0xF2FFFFFF,
                     0x9EFFFFFF,
-                    (solid ? 0.09f : 0.16f) * contourScale,
-                    (solid ? 0.02f : 0.045f) * contourScale,
+                    (solid ? 0.09f : 0.155f) * contourScale,
+                    (solid ? 0.015f : 0.022f) * contourScale,
                     (solid ? 0.075f : 0.115f) * contourScale,
                     (solid ? 0.025f : 0.055f) * contourScale,
                     (solid ? 0.085f : 0.115f) * contourScale,
                     (solid ? 0.03f : 0.055f) * contourScale,
-                    (solid ? 0.11f : 0.20f) * contourScale,
+                    (solid ? 0.06f : 0.105f) * contourScale,
                     0x2A000000,
                     cfg.version
             );
@@ -213,7 +213,7 @@ public final class ColorOs17Palette {
                     (solid ? 0.04f : 0.12f) * contourScale,
                     (solid ? 0.34f : 0.70f) * contourScale,
                     (solid ? 0.04f : 0.13f) * contourScale,
-                    (solid ? 0.24f : 0.46f) * contourScale,
+                    (solid ? 0.16f : 0.28f) * contourScale,
                     0x14000000,
                     cfg.version
             );

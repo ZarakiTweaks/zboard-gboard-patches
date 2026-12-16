@@ -110,10 +110,14 @@ public final class CouiContourShaderEngine {
             + "    float dirTop;\n"
             + "    float dirBot;\n"
             + "    if (uTopOnly > 0.5) {\n"
-            + "        // Curved top panel contour rim: shines cleanly along top edge & corners,\n"
-            + "        // guaranteed to fade completely to 0.000 before 68% of strip height (zero seam!)\n"
-            + "        float topStripFade = 1.0 - smoothstep(0.06, 0.66, yNorm);\n"
-            + "        dirTop = topStripFade;\n"
+            + "        // Curved top panel contour rim (calibrated to user's Breeno top-rim reference):\n"
+            + "        // Traces cleanly across the top edge and curves smoothly around both top corners,\n"
+            + "        // becoming progressively more translucent toward the outer left/right edges.\n"
+            + "        float cornerSpan = max(uTopRadius * 1.18, 22.0);\n"
+            + "        float verticalCurveFade = 1.0 - smoothstep(0.0, cornerSpan, fragCoord.y);\n"
+            + "        float stripTailFade = 1.0 - smoothstep(0.42, 0.86, yNorm);\n"
+            + "        float edgeTranslucency = mix(1.0, 0.34, smoothstep(0.64, 1.0, nx));\n"
+            + "        dirTop = verticalCurveFade * stripTailFade * edgeTranslucency;\n"
             + "        dirBot = 0.0;\n"
             + "    } else if (uIsCircle > 0.5) {\n"
             + "        // Native ColorOS 17 circular glass button (matched 1:1 to OPPO CPH2797 Back circle):\n"
@@ -148,7 +152,8 @@ public final class CouiContourShaderEngine {
             + "    float glowCurve = powFast(clamp(glowBand, 0.0, 1.0), 1.95) * 0.72 + glowBand * 0.28;\n"
             + "    float glowDir;\n"
             + "    if (uTopOnly > 0.5) {\n"
-            + "        glowDir = 1.0 - smoothstep(0.02, 0.58, yNorm);\n"
+            + "        float edgeTranslucency = mix(1.0, 0.30, smoothstep(0.62, 1.0, nx));\n"
+            + "        glowDir = (1.0 - smoothstep(0.02, 0.42, yNorm)) * edgeTranslucency;\n"
             + "    } else if (uIsCircle > 0.5) {\n"
             + "        glowDir = smoothstep(-0.30, 0.96, ny) * 0.96 + (1.0 - smoothstep(-0.96, 0.30, ny)) * 0.28;\n"
             + "    } else {\n"
@@ -318,29 +323,30 @@ public final class CouiContourShaderEngine {
                 // ColorOS 17 Back circle (17-18-20) & Breeno on Black:
                 // Always >= 4.0px so -uTopRimWidth / -uBottomRimWidth < -1.10 strictly in SkSL!
                 float topRimW = isPanel
-                        ? Math.max(5.0f, 2.7f * density)
+                        ? Math.max(4.0f, 2.0f * density)
                         : (isCircle ? Math.max(5.2f, 2.7f * density) : Math.max(5.0f, 2.6f * density));
                 float botRimW = isPanel
                         ? 5.0f
                         : (isCircle ? Math.max(7.2f, 3.8f * density) : Math.max(6.8f, 3.5f * density));
 
                 float topRimAlpha = clamp01(lineAlpha);
-                float botRimAlpha = isPanel ? 0f : clamp01(lineAlpha * (style == STYLE_ACTION ? 0.72f : 1.12f));
+                float botRimAlpha = isPanel ? 0f : clamp01(lineAlpha * (style == STYLE_ACTION ? 0.65f : 1.12f));
 
                 // Deep velvety inner glass mist (~10-16dp inward feather)
                 float innerDepth = isPanel
-                        ? Math.min(h * 0.55f, 16f * density)
-                        : (isPopup ? Math.min(minHalf * 0.85f, 16f * density)
+                        ? Math.min(h * 0.42f, 11f * density)
+                        : (isPopup ? Math.min(minHalf * 0.85f, 14f * density)
                         : (isCircle ? Math.min(minHalf * 0.92f, 15f * density)
                         : Math.min(minHalf * 0.75f, 12f * density)));
 
                 // Near-zero side stroke on circles & keys (matches 17-18-20's pure top/bottom pillow!)
                 float sideMin = isCircle ? 0.07f : (isPopup ? 0.14f : 0.10f);
+                boolean isFullPill = !isPanel && clampedTopR >= minHalf - 0.75f && clampedBotR >= minHalf - 0.75f;
 
                 shader.setFloatUniform("uSize", w, h);
                 shader.setFloatUniform("uTopRadius", clampedTopR);
                 shader.setFloatUniform("uBottomRadius", clampedBotR);
-                shader.setFloatUniform("uCornerWeight", isCircle ? 2.0f : 2.85f);
+                shader.setFloatUniform("uCornerWeight", (isCircle || isFullPill) ? 2.0f : 2.85f);
                 shader.setFloatUniform("uSurfaceColor",
                         Color.red(fillArgb) / 255f,
                         Color.green(fillArgb) / 255f,

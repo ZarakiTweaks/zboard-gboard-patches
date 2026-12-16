@@ -8,7 +8,9 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Typeface;
+import android.graphics.drawable.ClipDrawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.InputType;
@@ -131,19 +133,21 @@ public final class ColorOs17SettingsActivity extends Activity {
 
         TextView resetBtn = new TextView(this);
         resetBtn.setText("Reset");
-        resetBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+        resetBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
         resetBtn.setTypeface(fontMedium);
         resetBtn.setTextColor(primaryText);
         resetBtn.setGravity(Gravity.CENTER);
-        resetBtn.setPadding(dp(16), dp(8), dp(16), dp(8));
+        resetBtn.setMinWidth(dp(82));
+        resetBtn.setPadding(dp(20), 0, dp(20), 0);
+        // Full-capsule ColorOS 17 pill (matches 42dp Back circle height & native Cancel pill radius!)
         CouiGlassKeyDrawable resetGlass = new CouiGlassKeyDrawable(
                 null, CouiGlassKeyDrawable.ROLE_CHIP, density, null, null, false);
         resetGlass.updateStyle(
                 uiDark ? 0xFF202022 : 0xF0FFFFFF,
-                uiDark ? 0xFF323236 : 0xFFE6E8EC,
+                uiDark ? 0xFF2D2D31 : 0xFFE6E8EC,
                 dp(21),
-                uiDark ? 0.145f : 0.58f,
-                uiDark ? 0.085f : 0.10f,
+                uiDark ? 0.115f : 0.58f,
+                uiDark ? 0.055f : 0.10f,
                 uiDark,
                 uiDark ? 0x26000000 : 0x12000000,
                 false,
@@ -154,7 +158,7 @@ public final class ColorOs17SettingsActivity extends Activity {
             Toast.makeText(this, "ColorOS 17 UI reset to defaults", Toast.LENGTH_SHORT).show();
             rebuildUi();
         });
-        topBar.addView(resetBtn);
+        topBar.addView(resetBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(42)));
         topBarWrap.addView(topBar);
         rootLayout.addView(topBarWrap);
 
@@ -194,8 +198,8 @@ public final class ColorOs17SettingsActivity extends Activity {
         testInput.setTypeface(fontRegular);
         testInput.setSingleLine(true);
         testInput.setInputType(InputType.TYPE_CLASS_TEXT);
-        testInput.setPadding(dp(18), dp(13), dp(18), dp(13));
-        testInput.setBackground(makeSquircle(uiDark ? 0xFF1A1A1A : 0xFFFFFFFF, dp(18)));
+        testInput.setPadding(dp(20), dp(13), dp(20), dp(13));
+        testInput.setBackground(makeSquircle(uiDark ? 0xFF1A1A1A : 0xFFFFFFFF, dp(26)));
         LinearLayout.LayoutParams inputLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         inputLp.bottomMargin = dp(8);
@@ -224,7 +228,7 @@ public final class ColorOs17SettingsActivity extends Activity {
                 cfg.oppoFontEnabled, v -> saveBool(ColorOs17Prefs.KEY_OPPO_FONT, v, false));
         addDivider(styleCard);
         addSwitchRow(styleCard, "ColorOS 17 outline icons",
-                "Use ColorOS icons for mic, emoji, shift & backspace",
+                "Use ColorOS icons for toolbox, mic, shift/caps, search & return",
                 cfg.oppoIconsEnabled, v -> saveBool(ColorOs17Prefs.KEY_OPPO_ICONS, v, false));
         addDivider(styleCard);
         addSwitchRow(styleCard, "Spacebar waveform icon",
@@ -284,11 +288,17 @@ public final class ColorOs17SettingsActivity extends Activity {
                 "Apply ColorOS contour lighting to keys and circular buttons",
                 cfg.keyContourEnabled, v -> saveBool(ColorOs17Prefs.KEY_KEY_CONTOUR, v, false));
 
-        // 5. Enter Button Accent
-        addSectionHeader("Enter button accent");
+        // 5. Enter / Search Button
+        addSectionHeader("Enter & search button");
         LinearLayout enterCard = addGroupCard();
+        boolean colorfulEnter = cfg.enterAccentMode != ColorOs17Prefs.ACCENT_MATCH_KEYS;
+        addSwitchRow(enterCard, "Colorful Enter / Search button",
+                "Use accent color on Enter/Search; turn off for normal key glass",
+                colorfulEnter, v -> saveInt(ColorOs17Prefs.KEY_ENTER_ACCENT_MODE,
+                        v ? ColorOs17Prefs.ACCENT_MONET : ColorOs17Prefs.ACCENT_MATCH_KEYS, true));
+        addDivider(enterCard);
         addSegmentRow(enterCard, "Accent source",
-                new String[]{"Monet", "Normal Key", "Blue", "Rose", "Custom"},
+                new String[]{"Monet", "Normal", "Blue", "Rose", "Custom"},
                 mapAccentToSegment(cfg.enterAccentMode),
                 idx -> {
                     int mode = mapSegmentToAccent(idx);
@@ -309,7 +319,7 @@ public final class ColorOs17SettingsActivity extends Activity {
         addSectionHeader("Motion, popups & haptics");
         LinearLayout motionCard = addGroupCard();
         addSegmentRow(motionCard, "Key press popups",
-                new String[]{"ColorOS Teardrop", "Stock Gboard"},
+                new String[]{"Minimal Monochrome", "Stock Gboard"},
                 cfg.popupMode == ColorOs17Prefs.POPUP_STOCK ? 1 : 0,
                 idx -> saveInt(ColorOs17Prefs.KEY_POPUP_MODE,
                         idx == 1 ? ColorOs17Prefs.POPUP_STOCK : ColorOs17Prefs.POPUP_GLASS, false));
@@ -383,8 +393,8 @@ public final class ColorOs17SettingsActivity extends Activity {
     private LinearLayout addGroupCard() {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        // Authentic OPPO CPH2797 Clock/System Settings card: #1A1A1A dark / #FFFFFF light, 22dp squircle, zero border
-        card.setBackground(makeSquircle(uiDark ? 0xFF1A1A1A : 0xFFFFFFFF, dp(22)));
+        // Authentic OPPO CPH2797 ColorOS 17 rounded group card (26dp radius, zero border)
+        card.setBackground(makeSquircle(uiDark ? 0xFF1A1A1A : 0xFFFFFFFF, dp(26)));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         contentColumn.addView(card, lp);
@@ -463,8 +473,8 @@ public final class ColorOs17SettingsActivity extends Activity {
 
         LinearLayout segBar = new LinearLayout(this);
         segBar.setOrientation(LinearLayout.HORIZONTAL);
-        segBar.setBackground(makeSquircle(uiDark ? 0xFF28282C : 0xFFECEEF1, dp(16)));
-        segBar.setPadding(dp(3), dp(3), dp(3), dp(3));
+        segBar.setBackground(makeSquircle(uiDark ? 0xFF28282C : 0xFFECEEF1, dp(26)));
+        segBar.setPadding(dp(4), dp(4), dp(4), dp(4));
         LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         barLp.topMargin = dp(11);
@@ -476,8 +486,8 @@ public final class ColorOs17SettingsActivity extends Activity {
             btn.setText(labels[i]);
             btn.setGravity(Gravity.CENTER);
             btn.setSingleLine(true);
-            btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, labels.length > 4 ? 12f : 13f);
-            btn.setPadding(dp(4), dp(8), dp(4), dp(8));
+            btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, labels.length > 4 ? 11.8f : 13f);
+            btn.setPadding(dp(labels.length > 4 ? 3 : 6), dp(9), dp(labels.length > 4 ? 3 : 6), dp(9));
             styleSegmentButton(btn, i == selectedIndex);
             btn.setOnClickListener(v -> {
                 for (int j = 0; j < buttons.length; j++) {
@@ -495,7 +505,7 @@ public final class ColorOs17SettingsActivity extends Activity {
 
     private void styleSegmentButton(TextView btn, boolean active) {
         if (active) {
-            btn.setBackground(makeSquircle(accentColor, dp(13)));
+            btn.setBackground(makeSquircle(accentColor, dp(22)));
             btn.setTextColor(HctColorUtil.contrastForeground(accentColor));
             btn.setTypeface(fontSemiBold);
         } else {
@@ -539,9 +549,39 @@ public final class ColorOs17SettingsActivity extends Activity {
         SeekBar sb = new SeekBar(this);
         sb.setMax(Math.max(1, max - min));
         sb.setProgress(Math.max(0, Math.min(max - min, current - min)));
-        sb.setProgressTintList(ColorStateList.valueOf(accentColor));
-        sb.setThumbTintList(ColorStateList.valueOf(0xFFFFFFFF));
-        sb.setProgressBackgroundTintList(ColorStateList.valueOf(uiDark ? 0x33FFFFFF : 0x22000000));
+        sb.setSplitTrack(false);
+        sb.setPadding(dp(11), dp(4), dp(11), dp(4));
+
+        // Authentic ColorOS 17 rounded 6dp capsule track + smooth 22dp circular white thumb
+        GradientDrawable trackBg = new GradientDrawable();
+        trackBg.setShape(GradientDrawable.RECTANGLE);
+        trackBg.setCornerRadius(dp(6));
+        trackBg.setColor(uiDark ? 0x2EFFFFFF : 0x1F000000);
+        trackBg.setSize(-1, dp(6));
+
+        GradientDrawable trackFill = new GradientDrawable();
+        trackFill.setShape(GradientDrawable.RECTANGLE);
+        trackFill.setCornerRadius(dp(6));
+        trackFill.setColor(accentColor);
+        trackFill.setSize(-1, dp(6));
+
+        ClipDrawable progressClip = new ClipDrawable(trackFill, Gravity.START, ClipDrawable.HORIZONTAL);
+        LayerDrawable layers = new LayerDrawable(new android.graphics.drawable.Drawable[]{trackBg, progressClip});
+        layers.setId(0, android.R.id.background);
+        layers.setId(1, android.R.id.progress);
+        layers.setLayerGravity(0, Gravity.CENTER_VERTICAL | Gravity.FILL_HORIZONTAL);
+        layers.setLayerGravity(1, Gravity.CENTER_VERTICAL | Gravity.FILL_HORIZONTAL);
+        layers.setLayerHeight(0, dp(6));
+        layers.setLayerHeight(1, dp(6));
+        sb.setProgressDrawable(layers);
+
+        GradientDrawable thumb = new GradientDrawable();
+        thumb.setShape(GradientDrawable.OVAL);
+        thumb.setColor(0xFFFFFFFF);
+        thumb.setStroke(dp(1.5f), uiDark ? 0x26000000 : 0x1A000000);
+        thumb.setSize(dp(22), dp(22));
+        sb.setThumb(thumb);
+        sb.setThumbOffset(dp(11));
         sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {

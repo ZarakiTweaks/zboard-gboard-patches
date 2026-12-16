@@ -78,7 +78,7 @@ public final class ColorOs17Prefs {
     public static final int DEFAULT_KEY_CORNER_DP = 11;
     public static final int DEFAULT_CONTOUR_INTENSITY = 80;
     public static final int DEFAULT_CUSTOM_ENTER_COLOR = 0xFFFF2E93;
-    public static final int DEFAULT_SIDE_PADDING_DP = 6;
+    public static final int DEFAULT_SIDE_PADDING_DP = 5;
 
     private static final AtomicInteger VERSION = new AtomicInteger(1);
     private static volatile Config cachedConfig;

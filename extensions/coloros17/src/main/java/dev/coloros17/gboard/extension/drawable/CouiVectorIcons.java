@@ -25,6 +25,13 @@ public final class CouiVectorIcons {
     public static final int ICON_SHIFT = 3;
     public static final int ICON_BACKSPACE = 4;
     public static final int ICON_BACK_ARROW = 5;
+    public static final int ICON_SHIFT_ON = 6;
+    public static final int ICON_SHIFT_LOCKED = 7;
+    public static final int ICON_TOOLBOX = 8;
+    public static final int ICON_SEARCH = 9;
+    public static final int ICON_RETURN = 10;
+    public static final int ICON_DONE = 11;
+    public static final int ICON_NEXT = 12;
 
     private CouiVectorIcons() {
     }
@@ -132,13 +139,34 @@ public final class CouiVectorIcons {
                         drawEmoji(canvas, scale);
                         break;
                     case ICON_SHIFT:
-                        drawShift(canvas, scale);
+                        drawShift(canvas, scale, 0);
+                        break;
+                    case ICON_SHIFT_ON:
+                        drawShift(canvas, scale, 1);
+                        break;
+                    case ICON_SHIFT_LOCKED:
+                        drawShift(canvas, scale, 2);
                         break;
                     case ICON_BACKSPACE:
                         drawBackspace(canvas, scale);
                         break;
                     case ICON_BACK_ARROW:
                         drawBackArrow(canvas, scale);
+                        break;
+                    case ICON_TOOLBOX:
+                        drawToolbox(canvas, scale);
+                        break;
+                    case ICON_SEARCH:
+                        drawSearch(canvas, scale);
+                        break;
+                    case ICON_RETURN:
+                        drawReturn(canvas, scale);
+                        break;
+                    case ICON_DONE:
+                        drawDone(canvas, scale);
+                        break;
+                    case ICON_NEXT:
+                        drawNext(canvas, scale);
                         break;
                 }
             } finally {
@@ -173,33 +201,138 @@ public final class CouiVectorIcons {
             canvas.drawArc(rectF, 26f, 128f, false, strokePaint);
         }
 
-        private void drawShift(Canvas canvas, float s) {
-            strokePaint.setStrokeWidth(1.82f * s);
-            CornerPathEffect corner = new CornerPathEffect(1.4f * s);
+        /**
+         * 3-state ColorOS 17 Shift / Caps Lock icon:
+         * - mode 0 (off):    crisp hollow rounded up-arrow
+         * - mode 1 (on):     solid filled crisp up-arrow
+         * - mode 2 (locked): lifted solid filled up-arrow + bold rounded lock bar underneath
+         */
+        private void drawShift(Canvas canvas, float s, int mode) {
+            boolean locked = (mode == 2) || (mode == 0 && selected);
+            boolean filled = (mode == 1) || locked || (mode == 0 && activated);
+            float liftY = locked ? -1.45f * s : 0f;
+
+            strokePaint.setStrokeWidth(1.78f * s);
+            CornerPathEffect corner = new CornerPathEffect(1.45f * s);
             strokePaint.setPathEffect(corner);
             fillPaint.setPathEffect(corner);
 
             path.reset();
-            path.moveTo(12f * s, 4.2f * s);
-            path.lineTo(19.3f * s, 12.1f * s);
-            path.lineTo(15.3f * s, 12.1f * s);
-            path.lineTo(15.3f * s, 18.6f * s);
-            path.lineTo(8.7f * s, 18.6f * s);
-            path.lineTo(8.7f * s, 12.1f * s);
-            path.lineTo(4.7f * s, 12.1f * s);
+            path.moveTo(12f * s, 4.3f * s + liftY);
+            path.lineTo(19.4f * s, 12.1f * s + liftY);
+            path.lineTo(15.2f * s, 12.1f * s + liftY);
+            path.lineTo(15.2f * s, 18.4f * s + liftY);
+            path.lineTo(8.8f * s, 18.4f * s + liftY);
+            path.lineTo(8.8f * s, 12.1f * s + liftY);
+            path.lineTo(4.6f * s, 12.1f * s + liftY);
             path.close();
 
-            if (activated || selected) {
+            if (filled) {
                 canvas.drawPath(path, fillPaint);
-                if (selected) {
-                    strokePaint.setPathEffect(null);
-                    canvas.drawLine(8.6f * s, 20.8f * s, 15.4f * s, 20.8f * s, strokePaint);
+                // Crisp subtle stroke matching the outline footprint so visual weight stays balanced
+                strokePaint.setStrokeWidth(0.6f * s);
+                canvas.drawPath(path, strokePaint);
+                if (locked) {
+                    // Bold rounded ColorOS Caps Lock bar beneath the arrow
+                    fillPaint.setPathEffect(null);
+                    float barH = 2.15f * s;
+                    rectF.set(7.6f * s, 19.3f * s, 16.4f * s, 19.3f * s + barH);
+                    canvas.drawRoundRect(rectF, barH * 0.5f, barH * 0.5f, fillPaint);
                 }
             } else {
                 canvas.drawPath(path, strokePaint);
             }
             strokePaint.setPathEffect(null);
             fillPaint.setPathEffect(null);
+        }
+
+        /**
+         * Authentic ColorOS 17 / Breeno top-left Toolbox / Briefcase icon
+         * (measured directly from Breeno reference 4x zoom: rounded box, top arched handle,
+         *  clean horizontal seam & centered vertical clasp tick).
+         */
+        private void drawToolbox(Canvas canvas, float s) {
+            strokePaint.setPathEffect(null);
+            strokePaint.setStrokeWidth(1.68f * s);
+
+            // Outer rounded briefcase body
+            rectF.set(3.8f * s, 7.6f * s, 20.2f * s, 19.2f * s);
+            canvas.drawRoundRect(rectF, 2.35f * s, 2.35f * s, strokePaint);
+
+            // Top centered rounded handle arch
+            path.reset();
+            path.moveTo(8.8f * s, 7.6f * s);
+            path.lineTo(8.8f * s, 5.7f * s);
+            path.quadTo(8.8f * s, 4.4f * s, 10.1f * s, 4.4f * s);
+            path.lineTo(13.9f * s, 4.4f * s);
+            path.quadTo(15.2f * s, 4.4f * s, 15.2f * s, 5.7f * s);
+            path.lineTo(15.2f * s, 7.6f * s);
+            canvas.drawPath(path, strokePaint);
+
+            // Clean middle lid seam across the briefcase
+            canvas.drawLine(4.0f * s, 12.6f * s, 20.0f * s, 12.6f * s, strokePaint);
+
+            // Centered vertical clasp tick dropping from seam
+            canvas.drawLine(12.0f * s, 12.6f * s, 12.0f * s, 15.2f * s, strokePaint);
+        }
+
+        /**
+         * Sleek ColorOS 17 Search magnifying glass icon.
+         */
+        private void drawSearch(Canvas canvas, float s) {
+            strokePaint.setPathEffect(null);
+            strokePaint.setStrokeWidth(1.88f * s);
+            canvas.drawCircle(10.6f * s, 10.6f * s, 6.2f * s, strokePaint);
+            canvas.drawLine(15.1f * s, 15.1f * s, 19.7f * s, 19.7f * s, strokePaint);
+        }
+
+        /**
+         * Sleek ColorOS 17 Return / Enter bent arrow icon.
+         */
+        private void drawReturn(Canvas canvas, float s) {
+            strokePaint.setPathEffect(null);
+            strokePaint.setStrokeWidth(1.85f * s);
+            // Smooth rounded 90-degree elbow shaft
+            path.reset();
+            path.moveTo(18.6f * s, 6.6f * s);
+            path.lineTo(18.6f * s, 12.1f * s);
+            path.quadTo(18.6f * s, 14.1f * s, 16.6f * s, 14.1f * s);
+            path.lineTo(5.8f * s, 14.1f * s);
+            canvas.drawPath(path, strokePaint);
+
+            // Crisp 45-degree left chevron head
+            path.reset();
+            path.moveTo(9.8f * s, 10.1f * s);
+            path.lineTo(5.6f * s, 14.1f * s);
+            path.lineTo(9.8f * s, 18.1f * s);
+            canvas.drawPath(path, strokePaint);
+        }
+
+        /**
+         * Sleek ColorOS 17 Done checkmark icon.
+         */
+        private void drawDone(Canvas canvas, float s) {
+            strokePaint.setPathEffect(null);
+            strokePaint.setStrokeWidth(1.92f * s);
+            path.reset();
+            path.moveTo(5.2f * s, 12.4f * s);
+            path.lineTo(9.8f * s, 17.0f * s);
+            path.lineTo(19.0f * s, 7.6f * s);
+            canvas.drawPath(path, strokePaint);
+        }
+
+        /**
+         * Sleek ColorOS 17 Next / Go right arrow icon.
+         */
+        private void drawNext(Canvas canvas, float s) {
+            strokePaint.setPathEffect(null);
+            strokePaint.setStrokeWidth(1.85f * s);
+            canvas.drawLine(5.0f * s, 12.0f * s, 18.8f * s, 12.0f * s, strokePaint);
+            path.reset();
+            path.moveTo(13.2f * s, 6.4f * s);
+            path.lineTo(19.0f * s, 12.0f * s);
+            path.lineTo(13.2f * s, 17.6f * s);
+            canvas.drawPath(path, strokePaint);
         }
 
         private void drawBackspace(Canvas canvas, float s) {
