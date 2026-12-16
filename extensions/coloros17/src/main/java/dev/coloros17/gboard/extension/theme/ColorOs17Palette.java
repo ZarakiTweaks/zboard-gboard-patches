@@ -125,25 +125,25 @@ public final class ColorOs17Palette {
         int enterFg = HctColorUtil.contrastForeground(enterAccent);
 
         if (dark) {
-            // Calibrated directly against XiaoBu ColorOS 17 Dark Glass reference & COUI-Kit:
-            // Velvety obsidian glass panel + cohesive smoked glass keys (letters, modifiers & spacebar
-            // share a close luminance band so keys feel sculpted rather than patchy) + silky COUI contour.
+            // Calibrated directly against OPPO CPH2797 ColorOS 17 Calculator (16:54) & Breeno on Black:
+            // Deeper smoked obsidian panel + slightly darker key interior so the soft thicker ColorOS
+            // luminous bevel & pillowy bottom inner glow stand out with true 3D liquid-glass depth!
             int panelAlpha = solid ? 255
-                    : (cfg.panelOpacity >= 0 ? percentToAlpha(cfg.panelOpacity) : 158); // ~62% smoked glass
+                    : (cfg.panelOpacity >= 0 ? percentToAlpha(cfg.panelOpacity) : 168); // ~66% deep obsidian glass
             int letterAlpha = solid ? 255
-                    : (cfg.keyOpacity >= 0 ? percentToAlpha(cfg.keyOpacity) : 44); // ~17% smooth glass tile
-            int modAlpha = solid ? 255 : Math.max(24, Math.round(letterAlpha * 0.80f)); // cohesive smoked tone
-            int spaceAlpha = solid ? 255 : Math.max(30, Math.round(letterAlpha * 0.94f));
-            int pillAlpha = solid ? 255 : Math.max(24, Math.round(letterAlpha * 0.84f));
+                    : (cfg.keyOpacity >= 0 ? percentToAlpha(cfg.keyOpacity) : 36); // ~14% smoked key body -> lum ~44 on black
+            int modAlpha = solid ? 255 : Math.max(20, Math.round(letterAlpha * 0.84f));
+            int spaceAlpha = solid ? 255 : Math.max(26, Math.round(letterAlpha * 0.96f));
+            int pillAlpha = solid ? 255 : Math.max(22, Math.round(letterAlpha * 0.88f));
 
-            int panelFill = Color.argb(panelAlpha, 0x15, 0x15, 0x18);
-            int letterFill = solid ? 0xFF2E2E33 : Color.argb(letterAlpha, 0xF5, 0xF6, 0xFA);
-            int modFill = solid ? 0xFF26262B : Color.argb(modAlpha, 0xF0, 0xF2, 0xF8);
-            int modActiveFill = solid ? 0xFF42424A : Color.argb(Math.min(138, letterAlpha + 50), 0xFF, 0xFF, 0xFF);
-            int spaceFill = solid ? 0xFF2D2D32 : Color.argb(spaceAlpha, 0xF5, 0xF6, 0xFA);
-            int pillFill = solid ? 0xFF29292E : Color.argb(pillAlpha, 0xF5, 0xF6, 0xFA);
-            int chipFill = solid ? 0xFF28282D : Color.argb(Math.max(24, Math.round(letterAlpha * 0.82f)), 0xF5, 0xF6, 0xFA);
-            int popupFill = solid ? 0xFF34343B : 0xE6282830;
+            int panelFill = Color.argb(panelAlpha, 0x0F, 0x0F, 0x12);
+            int letterFill = solid ? 0xFF28282C : Color.argb(letterAlpha, 0xF5, 0xF6, 0xFA);
+            int modFill = solid ? 0xFF222226 : Color.argb(modAlpha, 0xF0, 0xF2, 0xF8);
+            int modActiveFill = solid ? 0xFF3E3E46 : Color.argb(Math.min(132, letterAlpha + 48), 0xFF, 0xFF, 0xFF);
+            int spaceFill = solid ? 0xFF27272B : Color.argb(spaceAlpha, 0xF5, 0xF6, 0xFA);
+            int pillFill = solid ? 0xFF232327 : Color.argb(pillAlpha, 0xF5, 0xF6, 0xFA);
+            int chipFill = solid ? 0xFF232327 : Color.argb(Math.max(22, Math.round(letterAlpha * 0.82f)), 0xF5, 0xF6, 0xFA);
+            int popupFill = solid ? 0xFF2E2E34 : 0xEB222228;
 
             return new ColorOs17Palette(
                     true,
@@ -160,13 +160,13 @@ public final class ColorOs17Palette {
                     enterFg,
                     0xF2FFFFFF,
                     0x9EFFFFFF,
-                    (solid ? 0.14f : 0.40f) * contourScale,
-                    (solid ? 0.03f : 0.12f) * contourScale,
-                    (solid ? 0.14f : 0.37f) * contourScale,
-                    (solid ? 0.03f : 0.14f) * contourScale,
-                    (solid ? 0.16f : 0.36f) * contourScale,
-                    (solid ? 0.03f : 0.12f) * contourScale,
-                    (solid ? 0.18f : 0.44f) * contourScale,
+                    (solid ? 0.12f : 0.25f) * contourScale,
+                    (solid ? 0.03f : 0.08f) * contourScale,
+                    (solid ? 0.10f : 0.17f) * contourScale,
+                    (solid ? 0.04f : 0.11f) * contourScale,
+                    (solid ? 0.12f : 0.19f) * contourScale,
+                    (solid ? 0.05f : 0.13f) * contourScale,
+                    (solid ? 0.14f : 0.28f) * contourScale,
                     0x2A000000,
                     cfg.version
             );

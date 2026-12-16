@@ -493,6 +493,7 @@ public final class ColorOs17KeyboardRuntime {
 
         Typeface keyTypeface = cfg.oppoFontEnabled ? CouiTypefaceLoader.getKeyTypeface() : null;
         int iconColor = palette.primaryText;
+        Map<View, Boolean> claimedPillHosts = new IdentityHashMap<>();
 
         // 4. Style all targets
         for (int i = 0, n = state.targets.size(); i < n; i++) {
@@ -537,6 +538,13 @@ public final class ColorOs17KeyboardRuntime {
 
                 case KIND_CIRCLE_PILL: {
                     View pillTarget = resolveCirclePillTarget(v, t.tag, density);
+                    if (isAlreadyClaimedPillChain(pillTarget, claimedPillHosts)) {
+                        if (v != pillTarget) {
+                            clearAllBackgroundAndForeground(v, state);
+                        }
+                        break;
+                    }
+                    claimedPillHosts.put(pillTarget, Boolean.TRUE);
                     clearToolbarNestedDrawables(pillTarget, t.tag, state);
                     applyGlassKey(pillTarget, CouiGlassKeyDrawable.ROLE_CIRCLE_PILL,
                             palette.circlePillFill, palette.modifierActivatedFill,
@@ -712,32 +720,69 @@ public final class ColorOs17KeyboardRuntime {
         state.barLayoutListener = null;
     }
 
+    private static boolean isAlreadyClaimedPillChain(View candidate, Map<View, Boolean> claimed) {
+        if (claimed.containsKey(candidate)) return true;
+        // Check ancestors up to 4 levels
+        android.view.ViewParent p = candidate.getParent();
+        for (int i = 0; i < 4 && p instanceof View pv; i++) {
+            if (claimed.containsKey(pv)) return true;
+            p = pv.getParent();
+        }
+        // Check if any already-claimed pill is a descendant of candidate
+        for (View existing : claimed.keySet()) {
+            if (isDescendantOf(existing, candidate)) return true;
+        }
+        return false;
+    }
+
+    private static void clearAllBackgroundAndForeground(View v, SessionState state) {
+        Drawable bg = v.getBackground();
+        if (bg != null && !(bg instanceof ColorDrawable cd && cd.getColor() == Color.TRANSPARENT)) {
+            if (bg instanceof CouiGlassKeyDrawable glass) {
+                if (!state.replacedBackgrounds.containsKey(v)) {
+                    state.replacedBackgrounds.put(v, glass.getOriginal());
+                }
+            } else if (!state.replacedBackgrounds.containsKey(v)) {
+                state.replacedBackgrounds.put(v, bg);
+            }
+            v.setBackgroundColor(Color.TRANSPARENT);
+        }
+        clearRedundantForeground(v, state);
+    }
+
     /**
-     * Clears nested Gboard ripple/circle backgrounds and foregrounds inside toolbar buttons
-     * (Clipboard, Translate, Sticker, GIF, Mic, Entry Menu) so ONLY our single ColorOS 17
-     * circular glass pill is rendered (eliminates the double-background artifact completely!).
+     * Clears nested Gboard ripple/circle backgrounds, foregrounds, AND any duplicate CouiGlassKeyDrawable
+     * inside toolbar buttons (Translate, Clipboard, Sticker, GIF, Mic, Entry Menu) so ONLY ONE
+     * single clean ColorOS 17 circular glass pill is ever rendered per button!
      */
     private static void clearToolbarNestedDrawables(View pillTarget, String sourceTag, SessionState state) {
         clearRedundantForeground(pillTarget, state);
 
         // If this is the Mic button (.background-icon.for-mic), clear sibling .item-ripple foreground
         if (sourceTag.startsWith(".background-icon.for-mic") && pillTarget.getParent() instanceof ViewGroup parent) {
-            clearRedundantBackground(parent, state);
-            clearRedundantForeground(parent, state);
+            clearAllBackgroundAndForeground(parent, state);
             for (int i = 0, c = parent.getChildCount(); i < c; i++) {
                 View sib = parent.getChildAt(i);
                 if (sib == pillTarget) continue;
                 Object st = sib.getTag();
                 if (st instanceof String s && s.contains(".item-ripple")) {
-                    clearRedundantBackground(sib, state);
-                    clearRedundantForeground(sib, state);
+                    clearAllBackgroundAndForeground(sib, state);
                 }
             }
         }
 
-        // Clear nested child backgrounds/foregrounds inside the pill slot (e.g. Clipboard/Translate inner ripple circle)
+        // Clear ALL nested child backgrounds/foregrounds inside the pill slot — including any
+        // previously applied duplicate CouiGlassKeyDrawable on a child FrameLayout!
         if (pillTarget instanceof ViewGroup vg) {
             clearChildContainerDrawables(vg, state);
+        }
+
+        // Also clear any duplicate background on an immediate non-bar parent wrapper inside AccessPointsBar
+        if (pillTarget.getParent() instanceof View parent) {
+            String pCls = parent.getClass().getName();
+            if (pCls.endsWith(".AccessPointsBarItemSoftKeyView")) {
+                clearAllBackgroundAndForeground(parent, state);
+            }
         }
     }
 
@@ -749,10 +794,7 @@ public final class ColorOs17KeyboardRuntime {
             if (tag.contains(".for-voice-animation") || tag.contains(".for-voice-ring")) {
                 continue;
             }
-            if (!(child.getBackground() instanceof CouiGlassKeyDrawable)) {
-                clearRedundantBackground(child, state);
-            }
-            clearRedundantForeground(child, state);
+            clearAllBackgroundAndForeground(child, state);
             if (child instanceof ViewGroup sub) {
                 clearChildContainerDrawables(sub, state);
             }
@@ -960,6 +1002,20 @@ public final class ColorOs17KeyboardRuntime {
     }
 
     private static View resolveCirclePillTarget(View iconOrPill, String tag, float density) {
+        // For pinned toolbar buttons inside AccessPointsBar (Translate, Clipboard, Sticker, GIF),
+        // ALWAYS canonicalize onto the single AccessPointsBarItemSoftKeyView so two overlapping
+        // shapes can never stack inside the same button!
+        View scan = iconOrPill;
+        for (int depth = 0; depth < 4 && scan != null; depth++) {
+            if (scan.getClass().getName().endsWith(".AccessPointsBarItemSoftKeyView")) {
+                return scan;
+            }
+            if (scan.getParent() instanceof View pv) {
+                scan = pv;
+            } else {
+                break;
+            }
+        }
         if (!tag.startsWith(".icon.for-access-point-icon")) {
             return iconOrPill;
         }

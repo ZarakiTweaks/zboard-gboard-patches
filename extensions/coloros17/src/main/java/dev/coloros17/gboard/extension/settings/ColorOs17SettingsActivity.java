@@ -97,16 +97,16 @@ public final class ColorOs17SettingsActivity extends Activity {
         topBar.setOrientation(LinearLayout.HORIZONTAL);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
 
-        // Floating circular glass Back button matching OPPO CPH2797 Settings
+        // Floating circular glass Back button calibrated directly to ColorOS 17 Calculator (16:54)
         FrameLayout backBtn = new FrameLayout(this);
         CouiGlassKeyDrawable backGlass = new CouiGlassKeyDrawable(
                 null, CouiGlassKeyDrawable.ROLE_CIRCLE_PILL, density, null, null, false);
         backGlass.updateStyle(
-                uiDark ? 0xCC1E1E22 : 0xF0FFFFFF,
-                uiDark ? 0xFF323238 : 0xFFE6E8EC,
+                uiDark ? 0xFF19191B : 0xF0FFFFFF,
+                uiDark ? 0xFF2E2E32 : 0xFFE6E8EC,
                 999f,
-                uiDark ? 0.34f : 0.65f,
-                uiDark ? 0.10f : 0.10f,
+                uiDark ? 0.19f : 0.62f,
+                uiDark ? 0.13f : 0.11f,
                 uiDark,
                 uiDark ? 0x30000000 : 0x16000000,
                 false,
@@ -118,7 +118,7 @@ public final class ColorOs17SettingsActivity extends Activity {
         backBtn.addView(backIcon, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         backBtn.setOnClickListener(v -> finish());
-        topBar.addView(backBtn, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        topBar.addView(backBtn, new LinearLayout.LayoutParams(dp(42), dp(42)));
 
         TextView title = new TextView(this);
         title.setText("ColorOS 17 UI");
@@ -139,11 +139,11 @@ public final class ColorOs17SettingsActivity extends Activity {
         CouiGlassKeyDrawable resetGlass = new CouiGlassKeyDrawable(
                 null, CouiGlassKeyDrawable.ROLE_CHIP, density, null, null, false);
         resetGlass.updateStyle(
-                uiDark ? 0xCC1E1E22 : 0xF0FFFFFF,
-                uiDark ? 0xFF323238 : 0xFFE6E8EC,
-                dp(20),
-                uiDark ? 0.30f : 0.60f,
-                uiDark ? 0.08f : 0.08f,
+                uiDark ? 0xFF19191B : 0xF0FFFFFF,
+                uiDark ? 0xFF2E2E32 : 0xFFE6E8EC,
+                dp(21),
+                uiDark ? 0.19f : 0.58f,
+                uiDark ? 0.13f : 0.10f,
                 uiDark,
                 uiDark ? 0x26000000 : 0x12000000,
                 false,

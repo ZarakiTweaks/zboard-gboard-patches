@@ -16,12 +16,16 @@ import androidx.annotation.RequiresApi;
 
 /**
  * Authentic ColorOS 17 Luminous Contour & Liquid Glass Material Shader Engine.
- * Direct AGSL port of ItosEO/COUI-Kit's official ColorOS 17 CouiContour / CouiEdge / CouiContourPresets
- * pipeline:
- * - G2 smooth superellipse SDF (lpNorm + shadowEdgeCoverage AA)
- * - Asymmetric offset superellipse inner glass bloom (blendMenuInnerGlow with softLight dithering)
- * - Perimeter-swept opposing luminous contour arcs (blendEdge with pow(sdf, 4.0) optical tail)
- * Backed by a 64-entry LRU Bitmap cache so 35+ keyboard keys render at locked 120 fps.
+ * Calibrated directly against pixel luminance profiles sampled from OPPO CPH2797 ColorOS 17
+ * Calculator (floating glass circles & segmented capsule) and Breeno Keyboard on pure OLED black:
+ *
+ * Key ColorOS 17 optical traits:
+ * 1. Soft, thicker (~2.2-3.4dp) feathered optical bevel rim peaking ~1.2px inward (NEVER a harsh
+ *    1px white needle outline at pixel 0!).
+ * 2. Asymmetric vertical glass refraction: crisp soft top bevel + thicker, pillowy bottom luminous
+ *    bevel & deep inward glass bloom (~7-12dp), leaving the key/button center darker & richer.
+ * 3. Smooth vertical-side fade on rectangular keys/panels; graceful opposing diagonal arcs on circles.
+ * 4. Soft-light dithered inner glow for zero banding + 64-entry LRU Bitmap cache for locked 120 fps.
  */
 public final class CouiContourShaderEngine {
     public static final int STYLE_KEY = 0;
@@ -36,30 +40,24 @@ public final class CouiContourShaderEngine {
     private static volatile boolean shaderInitAttempted;
     private static volatile Object compiledContourShader; // RuntimeShader on API 33+
 
-    /**
-     * Direct AGSL port of COUI-Kit's CouiContour + CouiEdge (smoothSDF_D, shadowEdgeCoverage,
-     * blendMenuInnerGlow, blendEdge) with optional top-only mask for the keyboard panel rim and
-     * gentle vertical sheen for the Monet Action/Enter key.
-     */
     private static final String CONTOUR_AGSL = ""
-            + "uniform float u_commonArray[8];\n"
-            + "uniform float u_shadowArray[16];\n"
-            + "uniform float u_edgeArray[16];\n"
-            + "uniform float4 uSurfaceColor;\n"
+            + "uniform float2 uSize;\n"
+            + "uniform float uTopRadius;\n"
             + "uniform float uBottomRadius;\n"
+            + "uniform float uCornerWeight;\n"
+            + "uniform float4 uSurfaceColor;\n"
+            + "uniform float uTopRimAlpha;\n"
+            + "uniform float uBottomRimAlpha;\n"
+            + "uniform float uTopRimWidth;\n"
+            + "uniform float uBottomRimWidth;\n"
+            + "uniform float uInnerGlowAlpha;\n"
+            + "uniform float uInnerGlowDepth;\n"
+            + "uniform float uSideMinFactor;\n"
             + "uniform float uTopOnly;\n"
             + "uniform float uActionSheen;\n"
-            + "uniform float uSideFadeWidth;\n"
+            + "uniform float uIsCircle;\n"
             + "const float EPS = 1e-6;\n"
-            + "const float EFFECT_PARAM_THRESHOLD = 0.001;\n"
-            + "struct CommonDataRect {\n"
-            + "    vec2 halfResolution;\n"
-            + "    vec2 pos;\n"
-            + "    vec2 halfSize;\n"
-            + "    float coner;\n"
-            + "    float weight;\n"
-            + "};\n"
-            + "float random2(vec2 p) {\n"
+            + "float rand2(vec2 p) {\n"
             + "    return fract(sin(dot(p.yx, vec2(79.1214, 78.233))) * 43760.5453);\n"
             + "}\n"
             + "float softLight(float A, float B) {\n"
@@ -79,131 +77,89 @@ public final class CouiContourShaderEngine {
             + "    float s = powFast(u.x, n) + powFast(u.y, n);\n"
             + "    return m * exp2(log2(max(s, EPS)) / n);\n"
             + "}\n"
-            + "float sdRoundRect(vec2 p, vec2 halfSize, float r, float n) {\n"
-            + "    vec2 q = abs(p) - halfSize + vec2(r);\n"
-            + "    float nClamped = max(n, 2.0);\n"
+            + "float sdSquircle(vec2 p, vec2 halfSize, float r, float n) {\n"
+            + "    float clampedR = clamp(r, 0.0, min(halfSize.x, halfSize.y));\n"
+            + "    vec2 q = abs(p) - halfSize + vec2(clampedR);\n"
             + "    if (q.x > 0.0 && q.y > 0.0) {\n"
-            + "        return lpNorm(q, nClamped) - r;\n"
+            + "        return lpNorm(q, max(n, 2.0)) - clampedR;\n"
             + "    }\n"
-            + "    return max(q.x, q.y) - r;\n"
-            + "}\n"
-            + "float shadowEdgeCoverage(CommonDataRect rectData, float d) {\n"
-            + "    vec2 q = abs(rectData.pos) - rectData.halfSize + vec2(rectData.coner);\n"
-            + "    float zone = min(q.x, q.y);\n"
-            + "    float factor = smoothstep(-6.0, -0.8, zone);\n"
-            + "    float aa = mix(0.65, 1.0, factor);\n"
-            + "    return 1.0 - smoothstep(-aa, aa, d);\n"
-            + "}\n"
-            + "float4 blendMenuInnerGlow(CommonDataRect rectData, float4 color, float d, float2 fragCoord, float innerCorner) {\n"
-            + "    float3 uFadeColor = float3(u_shadowArray[0], u_shadowArray[1], u_shadowArray[2]);\n"
-            + "    float3 uFadeAlpha = float3(u_shadowArray[3], u_shadowArray[4], u_shadowArray[5]);\n"
-            + "    float uFadeIn = u_shadowArray[6];\n"
-            + "    float2 uFadeOffset = float2(u_shadowArray[7], u_shadowArray[8]);\n"
-            + "    float2 uFadeScale = float2(u_shadowArray[9], u_shadowArray[10]);\n"
-            + "    float uFadeInPara1 = u_shadowArray[11];\n"
-            + "    float uFadeInPara2 = u_shadowArray[12];\n"
-            + "    float fadeAlpha = 0.0;\n"
-            + "    if (uFadeAlpha.x > EFFECT_PARAM_THRESHOLD) {\n"
-            + "        float2 pos_new = rectData.pos - uFadeOffset;\n"
-            + "        float fadeLine = -uFadeIn;\n"
-            + "        float2 halfSizeFade = rectData.halfSize * uFadeScale;\n"
-            + "        float fadeCorner = min(min(halfSizeFade.x, halfSizeFade.y), max(uFadeIn * 1.2, innerCorner));\n"
-            + "        float fadeSdf = sdRoundRect(pos_new, halfSizeFade, fadeCorner, rectData.weight);\n"
-            + "        float alpha = smoothstep(fadeLine, 0.0, fadeSdf);\n"
-            + "        if (uFadeInPara2 > EFFECT_PARAM_THRESHOLD) {\n"
-            + "            alpha = pow(alpha, uFadeInPara1) * uFadeInPara2 + (1.0 - uFadeInPara2) * alpha;\n"
-            + "        }\n"
-            + "        fadeAlpha = alpha * (uFadeAlpha.x - uFadeAlpha.y) + uFadeAlpha.y;\n"
-            + "    }\n"
-            + "    if (uTopOnly > 0.5) {\n"
-            + "        // rectData.pos.y > 0 is TOP, < 0 is BOTTOM\n"
-            + "        float topMask = smoothstep(-0.30, 0.55, rectData.pos.y / max(rectData.halfSize.y, 1.0));\n"
-            + "        fadeAlpha *= topMask;\n"
-            + "    }\n"
-            + "    float2 uv_pos = fragCoord.xy * 0.013;\n"
-            + "    float n = clamp((random2(uv_pos) - 0.5) * 0.012 + 0.5, 0.0, 1.0);\n"
-            + "    fadeAlpha = clamp(softLight(n, fadeAlpha), 0.0, 1.0);\n"
-            + "    float4 fadeColor = float4(uFadeColor * fadeAlpha, fadeAlpha);\n"
-            + "    float4 reColor;\n"
-            + "    reColor.rgb = color.rgb * (1.0 - fadeColor.a) + fadeColor.rgb;\n"
-            + "    reColor.a = color.a * (1.0 - fadeColor.a) + fadeColor.a;\n"
-            + "    return reColor;\n"
-            + "}\n"
-            + "float getDis(float2 pos, float2 halfsize) {\n"
-            + "    float2 rect = abs(pos - halfsize);\n"
-            + "    return rect.x + rect.y;\n"
-            + "}\n"
-            + "half4 blendEdge(CommonDataRect rectData, half4 color, float d) {\n"
-            + "    float3 uRectLineColor = float3(u_edgeArray[0], u_edgeArray[1], u_edgeArray[2]);\n"
-            + "    float2 rectLineNear = float2(u_edgeArray[3], u_edgeArray[4]);\n"
-            + "    float2 rectLineFar = float2(u_edgeArray[5], u_edgeArray[6]);\n"
-            + "    float2 uRectLineAlpha = float2(u_edgeArray[7], u_edgeArray[8]);\n"
-            + "    half4 rectLineFade = half4(u_edgeArray[9], u_edgeArray[10], u_edgeArray[11], u_edgeArray[12]);\n"
-            + "    float uAngle = u_edgeArray[13];\n"
-            + "    float uRectLinePara1 = u_edgeArray[14];\n"
-            + "    float uRectLinePara2 = u_edgeArray[15];\n"
-            + "    if (d < -max(rectLineNear.y, rectLineFar.y)) {\n"
-            + "        return color;\n"
-            + "    }\n"
-            + "    float distanceAll = (rectData.halfSize.x + rectData.halfSize.y) * 2.0;\n"
-            + "    float2 halfSize = rectData.halfSize;\n"
-            + "    float ratio = mod(uAngle + rectData.halfSize.x / distanceAll * 0.5 + 0.5, 1.0);\n"
-            + "    float2 dir_pos = normalize(rectData.pos);\n"
-            + "    float2 dirAbs_pos = abs(dir_pos);\n"
-            + "    float2 pos_n = min(float2(dirAbs_pos.xy * halfSize.yx / max(float2(0.001), dirAbs_pos.yx)), halfSize) * sign(dir_pos);\n"
-            + "    float2 halfSize_symbol = float2(-halfSize.y, halfSize.x);\n"
-            + "    float flag = mix(-1.0, 1.0, step(ratio, 0.5)) * dot(halfSize_symbol, pos_n);\n"
-            + "    float dis_point = distanceAll * min(ratio, 1.0 - ratio) * 2.0;\n"
-            + "    float dis_pos = getDis(pos_n, halfSize);\n"
-            + "    float distance_near = mix(dis_point + dis_pos, abs(dis_point - dis_pos), step(0.0, flag));\n"
-            + "    distance_near = min(2.0 * distanceAll - distance_near, distance_near);\n"
-            + "    float lineNearAlpha = uRectLineAlpha.x * smoothstep(rectLineFade.y * distanceAll, rectLineFade.x * distanceAll, distance_near);\n"
-            + "    float lineFarAlpha = uRectLineAlpha.y * smoothstep(rectLineFade.w * distanceAll, rectLineFade.z * distanceAll, distanceAll - distance_near);\n"
-            + "    float lineNearSdf = smoothstep(-rectLineNear.y, -rectLineNear.x, d);\n"
-            + "    float lineFarSdf = smoothstep(-rectLineFar.y, -rectLineFar.x, d);\n"
-            + "    if (uRectLinePara2 > EPS) {\n"
-            + "        lineNearSdf = pow(lineNearSdf, uRectLinePara1) * uRectLinePara2 + (1.0 - uRectLinePara2) * lineNearSdf;\n"
-            + "        lineFarSdf = pow(lineFarSdf, uRectLinePara1) * uRectLinePara2 + (1.0 - uRectLinePara2) * lineFarSdf;\n"
-            + "    }\n"
-            + "    lineNearAlpha *= lineNearSdf;\n"
-            + "    lineFarAlpha *= lineFarSdf;\n"
-            + "    float lineAlpha = clamp(lineNearAlpha + lineFarAlpha, 0.0, 1.0);\n"
-            + "    if (uSideFadeWidth > 0.0) {\n"
-            + "        float fadeStart = max(halfSize.x - uSideFadeWidth, halfSize.x * 0.45);\n"
-            + "        lineAlpha *= smoothstep(halfSize.x, fadeStart, abs(rectData.pos.x));\n"
-            + "    }\n"
-            + "    if (uTopOnly > 0.5) {\n"
-            + "        float ny = rectData.pos.y / max(halfSize.y, 1.0);\n"
-            + "        lineAlpha *= smoothstep(-0.08, 0.48, ny);\n"
-            + "    }\n"
-            + "    half4 edge = half4(uRectLineColor * lineAlpha, lineAlpha);\n"
-            + "    return color * (1.0 - lineAlpha) + edge;\n"
+            + "    return max(q.x, q.y) - clampedR;\n"
             + "}\n"
             + "half4 main(float2 fragCoord) {\n"
-            + "    // Flip Y to match COUI-Kit coordinate system: rectData.pos.y > 0 is TOP, < 0 is BOTTOM\n"
-            + "    float2 coords = float2(fragCoord.x, u_commonArray[1] * 2.0 - fragCoord.y);\n"
-            + "    CommonDataRect rectData;\n"
-            + "    rectData.halfResolution = float2(u_commonArray[0], u_commonArray[1]);\n"
-            + "    rectData.pos = coords - float2(u_commonArray[2], u_commonArray[3]) - rectData.halfResolution;\n"
-            + "    rectData.halfSize = float2(u_commonArray[4], u_commonArray[5]);\n"
-            + "    rectData.coner = (rectData.pos.y < 0.0) ? uBottomRadius : u_commonArray[6];\n"
-            + "    rectData.weight = u_commonArray[7];\n"
-            + "    float d = sdRoundRect(rectData.pos, rectData.halfSize, rectData.coner, rectData.weight);\n"
-            + "    float coverage = shadowEdgeCoverage(rectData, d);\n"
-            + "    if (coverage < EFFECT_PARAM_THRESHOLD) return half4(0.0);\n"
+            + "    float2 halfSize = max(uSize * 0.5, float2(1.0));\n"
+            + "    // p.y < 0 is TOP, p.y > 0 is BOTTOM\n"
+            + "    float2 p = fragCoord - halfSize;\n"
+            + "    float radius = (p.y < 0.0) ? uTopRadius : uBottomRadius;\n"
+            + "    float d = sdSquircle(p, halfSize, radius, uCornerWeight);\n"
+            + "    // Smooth anti-aliased edge coverage (no jagged 1px hard rim)\n"
+            + "    float coverage = 1.0 - smoothstep(-1.15, 0.65, d);\n"
+            + "    if (coverage <= 0.001) return half4(0.0);\n"
             + "    float3 baseRgb = uSurfaceColor.rgb;\n"
+            + "    float baseAlpha = uSurfaceColor.a;\n"
             + "    if (uActionSheen > 0.5) {\n"
-            + "        float vNorm = clamp(fragCoord.y / max(u_commonArray[1] * 2.0, 1.0), 0.0, 1.0);\n"
+            + "        float vNorm = clamp(fragCoord.y / max(uSize.y, 1.0), 0.0, 1.0);\n"
             + "        float sheen = (1.0 - vNorm) * 0.11 - vNorm * 0.05;\n"
             + "        baseRgb = clamp(baseRgb + float3(sheen), 0.0, 1.0);\n"
             + "    }\n"
-            + "    half4 surface = half4(baseRgb * uSurfaceColor.a, uSurfaceColor.a);\n"
-            + "    float innerCorner = (rectData.pos.y - u_shadowArray[8] < 0.0) ? uBottomRadius : u_commonArray[6];\n"
-            + "    half4 color = half4(blendMenuInnerGlow(rectData, surface, d, fragCoord, innerCorner));\n"
-            + "    if (dot(rectData.pos, rectData.pos) >= EPS) {\n"
-            + "        color = blendEdge(rectData, color, d);\n"
+            + "    float ny = clamp(p.y / max(halfSize.y, 1.0), -1.0, 1.0);\n"
+            + "    float nx = clamp(abs(p.x) / max(halfSize.x, 1.0), 0.0, 1.0);\n"
+            + "    float dirTop;\n"
+            + "    float dirBot;\n"
+            + "    if (uTopOnly > 0.5) {\n"
+            + "        // Curved top panel rim: shines smoothly across top edge and fades down top corners\n"
+            + "        dirTop = smoothstep(0.18, -0.78, ny);\n"
+            + "        dirBot = 0.0;\n"
+            + "    } else if (uIsCircle > 0.5) {\n"
+            + "        // ColorOS 17 CircleButton (matched to Calculator 4:54pm): smooth opposing top-left\n"
+            + "        // and bottom-right luminous arcs that wrap softly around the full ring\n"
+            + "        float2 nDir = normalize(p + float2(1e-5, 0.0));\n"
+            + "        float topArc = smoothstep(-0.25, 0.92, dot(nDir, normalize(float2(-0.18, -0.98))));\n"
+            + "        float botArc = smoothstep(-0.22, 0.92, dot(nDir, normalize(float2(0.18, 0.98))));\n"
+            + "        dirTop = mix(uSideMinFactor, 1.0, topArc);\n"
+            + "        dirBot = mix(uSideMinFactor, 1.0, botArc);\n"
+            + "    } else {\n"
+            + "        // ColorOS 17 squircle keys & capsules (matched to Breeno on Black & Calculator):\n"
+            + "        // Soft top bevel + pillowy bottom bevel wrapping gracefully around corners,\n"
+            + "        // gently tapering to a low whisper along straight vertical walls.\n"
+            + "        float topY = smoothstep(0.10, -0.82, ny);\n"
+            + "        float botY = smoothstep(-0.10, 0.82, ny);\n"
+            + "        // Keep full brightness around rounded corners; gently soften straight mid-vertical sides\n"
+            + "        float midVertical = (1.0 - max(smoothstep(0.35, 0.95, abs(ny)), 0.0)) * smoothstep(0.65, 0.98, nx);\n"
+            + "        float sideAtten = mix(1.0, uSideMinFactor, midVertical);\n"
+            + "        dirTop = topY * sideAtten;\n"
+            + "        dirBot = botY * sideAtten;\n"
             + "    }\n"
-            + "    return color * coverage;\n"
+            + "    // Soft, thicker feathered optical bevel profile (peaks ~1.2px inside edge, NOT a hard\n"
+            + "    // pixel-0 needle line; feathers smoothly inward with pow(x, 2.4) optical bloom!)\n"
+            + "    float outerSoft = smoothstep(0.55, -1.10, d);\n"
+            + "    float topInward = smoothstep(-uTopRimWidth, -0.90, d);\n"
+            + "    float topBevel = (pow(clamp(topInward, 0.0, 1.0), 2.35) * 0.72 + topInward * 0.28) * outerSoft;\n"
+            + "    float botInward = smoothstep(-uBottomRimWidth, -0.90, d);\n"
+            + "    float botBevel = (pow(clamp(botInward, 0.0, 1.0), 2.10) * 0.65 + botInward * 0.35) * outerSoft;\n"
+            + "    float rimAlpha = clamp(topBevel * dirTop * uTopRimAlpha + botBevel * dirBot * uBottomRimAlpha, 0.0, 0.85);\n"
+            + "    // Deep, pillowy ColorOS 17 inward glass bloom (stronger from bottom & corners just like\n"
+            + "    // Calculator's [59,67,57,48,44,43,42...30] and Breeno's [61,60,53,50,48,46] profile!)\n"
+            + "    float glowBand = smoothstep(-uInnerGlowDepth, 0.0, d);\n"
+            + "    float glowCurve = pow(clamp(glowBand, 0.0, 1.0), 2.2) * 0.75 + glowBand * 0.25;\n"
+            + "    float glowDir;\n"
+            + "    if (uTopOnly > 0.5) {\n"
+            + "        glowDir = smoothstep(0.20, -0.92, ny);\n"
+            + "    } else if (uIsCircle > 0.5) {\n"
+            + "        // Rich bottom-weighted glass bowl glow + subtle top cushion\n"
+            + "        glowDir = smoothstep(-0.35, 0.95, ny) * 0.95 + smoothstep(0.35, -0.95, ny) * 0.32;\n"
+            + "    } else {\n"
+            + "        glowDir = smoothstep(-0.25, 0.95, ny) * 0.92 + smoothstep(0.25, -0.95, ny) * 0.42;\n"
+            + "    }\n"
+            + "    float innerGlow = clamp(glowCurve * glowDir * uInnerGlowAlpha, 0.0, 0.45);\n"
+            + "    // Subtle soft-light dither prevents any 8-bit gradient banding on OLED screens\n"
+            + "    float n = clamp((rand2(fragCoord * 0.015) - 0.5) * 0.014 + 0.5, 0.0, 1.0);\n"
+            + "    innerGlow = clamp(softLight(n, innerGlow), 0.0, 0.45);\n"
+            + "    // Combine soft luminous bevel + pillowy inner glass bloom over base surface (premultiplied)\n"
+            + "    float lightAlpha = clamp(rimAlpha + innerGlow * (1.0 - rimAlpha), 0.0, 1.0);\n"
+            + "    float3 premulBase = baseRgb * baseAlpha;\n"
+            + "    float3 premulOut = premulBase * (1.0 - lightAlpha) + float3(1.0) * lightAlpha;\n"
+            + "    float outAlpha = baseAlpha + lightAlpha * (1.0 - baseAlpha);\n"
+            + "    return half4(premulOut * coverage, outAlpha * coverage);\n"
             + "}\n";
 
     private CouiContourShaderEngine() {
@@ -272,7 +228,7 @@ public final class CouiContourShaderEngine {
         float shadowPadBottom = 0f;
         if (!dark && shadowColor != 0 && Color.alpha(shadowColor) > 0
                 && (style == STYLE_KEY || style == STYLE_CIRCLE || style == STYLE_POPUP)) {
-            shadowPadBottom = Math.max(1f, density * 0.85f);
+            shadowPadBottom = Math.max(1f, density * 0.9f);
             Paint shadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             shadowPaint.setColor(shadowColor);
             float r = Math.min(topRadiusPx, Math.min(width, height) * 0.5f);
@@ -314,37 +270,53 @@ public final class CouiContourShaderEngine {
                 float minHalf = Math.min(w, h) * 0.5f;
                 float clampedTopR = Math.max(0f, Math.min(topRadiusPx, minHalf));
                 float clampedBotR = Math.max(0f, Math.min(bottomRadiusPx, minHalf));
-                float weight = (style == STYLE_CIRCLE) ? 2.0f : 2.85f;
+                boolean isCircle = style == STYLE_CIRCLE;
+                boolean isPanel = style == STYLE_PANEL_TOP;
+                boolean isPopup = style == STYLE_POPUP;
 
-                float[] commonArray = new float[]{
-                        w * 0.5f, h * 0.5f,
-                        0f, 0f,
-                        w * 0.5f, h * 0.5f,
-                        clampedTopR, weight
-                };
+                // Soft, thicker feathered bevel widths calibrated to OPPO CPH2797 Calculator & Breeno:
+                // Top bevel: ~2.1-2.5dp soft cushion; Bottom bevel: ~3.2-3.8dp thicker pillowy glow!
+                float topRimW = isPanel
+                        ? Math.max(3.5f, 2.3f * density)
+                        : (isCircle ? Math.max(4.0f, 2.3f * density) : Math.max(3.8f, 2.2f * density));
+                float botRimW = isPanel
+                        ? 1.0f
+                        : (isCircle ? Math.max(6.0f, 3.6f * density) : Math.max(5.5f, 3.3f * density));
 
-                float[] edgeArray = buildCouiEdgeArray(w, h, density, clamp01(lineAlpha), style);
-                float[] shadowArray = buildCouiShadowArray(w, h, density, clamp01(innerGlowAlpha), style);
+                // Bottom rim slightly warmer/softer and as bright as (or slightly brighter than) top,
+                // matching Calculator's [53,63,45] top vs [59,67,57,48,44] bottom profile!
+                float topRimAlpha = clamp01(lineAlpha);
+                float botRimAlpha = isPanel ? 0f : clamp01(lineAlpha * (style == STYLE_ACTION ? 0.72f : 1.08f));
 
-                // Smooth vertical-side fade so rectangular keys show luminous ColorOS top/bottom arcs
-                // wrapping gracefully through the squircle corners while fading cleanly on straight vertical sides.
-                float sideFadeWidth = 0f;
-                if (style == STYLE_KEY || style == STYLE_ACTION) {
-                    sideFadeWidth = Math.max(clampedTopR * 0.28f, 2.0f * density);
-                }
+                // Deep velvety inner glass bloom (~9-14dp inward feather)
+                float innerDepth = isPanel
+                        ? Math.min(h * 0.65f, 18f * density)
+                        : (isPopup ? Math.min(minHalf * 0.85f, 16f * density)
+                        : (isCircle ? Math.min(minHalf * 0.90f, 14f * density)
+                        : Math.min(minHalf * 0.75f, 11.5f * density)));
 
-                shader.setFloatUniform("u_commonArray", commonArray);
-                shader.setFloatUniform("u_edgeArray", edgeArray);
-                shader.setFloatUniform("u_shadowArray", shadowArray);
+                // Gentle side retention so keys feel softly wrapped in glass, never harsh wireframes
+                float sideMin = isCircle ? 0.24f : (isPopup ? 0.30f : 0.22f);
+
+                shader.setFloatUniform("uSize", w, h);
+                shader.setFloatUniform("uTopRadius", clampedTopR);
+                shader.setFloatUniform("uBottomRadius", clampedBotR);
+                shader.setFloatUniform("uCornerWeight", isCircle ? 2.0f : 2.85f);
                 shader.setFloatUniform("uSurfaceColor",
                         Color.red(fillArgb) / 255f,
                         Color.green(fillArgb) / 255f,
                         Color.blue(fillArgb) / 255f,
                         Color.alpha(fillArgb) / 255f);
-                shader.setFloatUniform("uBottomRadius", clampedBotR);
-                shader.setFloatUniform("uTopOnly", style == STYLE_PANEL_TOP ? 1f : 0f);
+                shader.setFloatUniform("uTopRimAlpha", topRimAlpha);
+                shader.setFloatUniform("uBottomRimAlpha", botRimAlpha);
+                shader.setFloatUniform("uTopRimWidth", topRimW);
+                shader.setFloatUniform("uBottomRimWidth", botRimW);
+                shader.setFloatUniform("uInnerGlowAlpha", clamp01(innerGlowAlpha));
+                shader.setFloatUniform("uInnerGlowDepth", Math.max(4f, innerDepth));
+                shader.setFloatUniform("uSideMinFactor", sideMin);
+                shader.setFloatUniform("uTopOnly", isPanel ? 1f : 0f);
                 shader.setFloatUniform("uActionSheen", style == STYLE_ACTION ? 1f : 0f);
-                shader.setFloatUniform("uSideFadeWidth", sideFadeWidth);
+                shader.setFloatUniform("uIsCircle", isCircle ? 1f : 0f);
 
                 Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
                 paint.setShader(shader);
@@ -354,141 +326,6 @@ public final class CouiContourShaderEngine {
         } catch (Throwable ignored) {
             return false;
         }
-    }
-
-    /**
-     * Port of COUI-Kit's CouiContourPresets.shadowEdgeArray():
-     * Computes perimeter arc solid/fade spans and dual-band SDF edge thickness so ColorOS 17
-     * highlights have a crisp outer specular crest with a silky pow(sdf, 4.0) optical bloom inward.
-     */
-    private static float[] buildCouiEdgeArray(
-            float width,
-            float height,
-            float density,
-            float lineAlpha,
-            int style) {
-        boolean circle = style == STYLE_CIRCLE;
-        boolean panel = style == STYLE_PANEL_TOP;
-        boolean control = circle || style == STYLE_KEY || style == STYLE_ACTION;
-
-        float scale = Math.max(1f, density) * 0.34f;
-        float widthUnits = Math.max(1f, width) / scale;
-        float heightUnits = Math.max(1f, height) / scale;
-
-        // Edge band width (px): crisp outer hairline + soft optical refraction tail inward
-        float lineWidthPx = panel
-                ? Math.max(2.6f, 2.2f * density)
-                : (circle ? Math.max(2.4f, 2.1f * density) : Math.max(2.2f, 2.0f * density));
-
-        float nearInner = 1.6f;
-        float nearTail = control ? 5.6f : 7.0f;
-        float farInner = 1.6f;
-        float farTail = control ? 3.4f : 2.2f;
-        float denom = Math.max(nearInner + nearTail, farInner + farTail);
-        float factor = lineWidthPx / Math.max(denom, 1e-4f);
-
-        float[] out = new float[16];
-        out[0] = 1f;
-        out[1] = 1f;
-        out[2] = 1f;
-        out[3] = Math.max(nearInner * factor, 1.35f);
-        out[4] = out[3] + Math.max(nearTail * factor, 2.2f);
-        out[5] = Math.max(farInner * factor, 1.35f);
-        out[6] = out[5] + Math.max(farTail * factor, 1.8f);
-
-        // Near = bottom-right/lower sweep, Far = top-left/upper primary highlight (in flipped Y coords)
-        if (panel) {
-            out[7] = 0.0f;
-            out[8] = 1.0f * lineAlpha;
-        } else if (circle) {
-            out[7] = 0.72f * lineAlpha;
-            out[8] = 1.0f * lineAlpha;
-        } else {
-            out[7] = 0.74f * lineAlpha;
-            out[8] = 1.0f * lineAlpha;
-        }
-
-        float refW = circle ? 160f : (control ? 400f : 600f);
-        float refH = circle ? 160f : (control ? 120f : 200f);
-
-        float[] nearFade = rectLineFadeForSize(
-                circle ? 0.08f : (control ? 0.22f : 0.18f),
-                circle ? 0.36f : (control ? 0.36f : 0.35f),
-                refW, refH, widthUnits, heightUnits);
-        float[] farFade = rectLineFadeForSize(
-                circle ? 0.04f : (control ? 0.24f : 0.28f),
-                circle ? 0.32f : (control ? 0.36f : 0.26f),
-                refW, refH, widthUnits, heightUnits);
-
-        out[9] = nearFade[0];
-        out[10] = nearFade[0] + Math.max(nearFade[1], 0.001f);
-        out[11] = farFade[0];
-        out[12] = farFade[0] + Math.max(farFade[1], 0.001f);
-        // Subtle ColorOS diagonal offset on circular buttons; centered top/bottom sweep on keys & panel
-        out[13] = circle ? 0.065f : 0.0f;
-        out[14] = 4.0f;
-        out[15] = 0.80f;
-        return out;
-    }
-
-    /**
-     * Port of COUI-Kit's CouiContourPresets.shadowGlowArray():
-     * Computes offset superellipse inner glass glow parameters for velvety 3D liquid glass depth.
-     */
-    private static float[] buildCouiShadowArray(
-            float width,
-            float height,
-            float density,
-            float innerGlowAlpha,
-            int style) {
-        boolean panel = style == STYLE_PANEL_TOP;
-        boolean circle = style == STYLE_CIRCLE;
-        float scale = Math.max(1f, density) * 0.34f;
-        float widthUnits = Math.max(1f, width) / scale;
-        float heightUnits = Math.max(1f, height) / scale;
-
-        float[] out = new float[16];
-        out[0] = 1f;
-        out[1] = 1f;
-        out[2] = 1f;
-        out[3] = innerGlowAlpha * (panel ? 0.75f : (circle ? 0.65f : 1.0f));
-        out[4] = 0f;
-        out[5] = 0f;
-        out[6] = (panel ? 72f : (circle ? 115f : 96f)) * scale;
-        out[7] = 0f;
-        out[8] = (panel ? 10f : 16f) * scale;
-        out[9] = (panel ? 600f * 0.10f : (circle ? 160f * 0.35f : 340f * 0.26f)) / widthUnits + 1f;
-        out[10] = (panel ? 600f * 0.07f : (circle ? 160f * 0.30f : 105f * 0.16f)) / heightUnits + 1f;
-        out[11] = 4.0f;
-        out[12] = panel ? 0.72f : 0.88f;
-        out[13] = (panel ? 1f : 18f) * scale;
-        out[14] = panel ? 1f : 4f;
-        out[15] = panel ? 0f : 0.7f;
-        return out;
-    }
-
-    private static float[] rectLineFadeForSize(
-            float solid,
-            float fade,
-            float baseWidth,
-            float baseHeight,
-            float width,
-            float height) {
-        float basePerimeter = (baseWidth + baseHeight) * 2f;
-        float perimeter = Math.max(1f, (width + height) * 2f);
-        float total = solid + fade;
-        float end = total * basePerimeter;
-        if (end > baseWidth) {
-            float fadeLength = fade * basePerimeter;
-            float mappedSolid = Math.max(0.02f, (end - baseWidth + width - fadeLength) / perimeter);
-            float mappedFade = Math.max(0.05f, fadeLength / perimeter);
-            return new float[]{mappedSolid, mappedFade};
-        }
-        if (total <= 0f) {
-            return new float[]{solid, fade};
-        }
-        float mappedTotal = Math.max(0.08f, (width - (baseWidth - end)) / perimeter);
-        return new float[]{solid * mappedTotal / total, mappedTotal * fade / total};
     }
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
@@ -528,15 +365,15 @@ public final class CouiContourShaderEngine {
             canvas.drawPath(path, fillPaint);
         }
         if (lineAlpha > 0.01f) {
-            float strokeW = Math.max(1f, density * 0.9f);
+            float strokeW = Math.max(1.5f, density * 1.4f);
             Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             strokePaint.setStyle(Paint.Style.STROKE);
             strokePaint.setStrokeWidth(strokeW);
             int topColor = Color.argb(Math.round(clamp01(lineAlpha) * 255f), 255, 255, 255);
-            int midColor = Color.argb(Math.round(clamp01(lineAlpha * 0.10f) * 255f), 255, 255, 255);
+            int midColor = Color.argb(Math.round(clamp01(lineAlpha * 0.22f) * 255f), 255, 255, 255);
             int botColor = style == STYLE_PANEL_TOP
                     ? Color.TRANSPARENT
-                    : Color.argb(Math.round(clamp01(lineAlpha * 0.58f) * 255f), 255, 255, 255);
+                    : Color.argb(Math.round(clamp01(lineAlpha * 1.05f) * 255f), 255, 255, 255);
             strokePaint.setShader(new LinearGradient(
                     0f, 0f, 0f, height,
                     new int[]{topColor, midColor, botColor},
@@ -549,10 +386,10 @@ public final class CouiContourShaderEngine {
         }
         if (innerGlowAlpha > 0.01f) {
             Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            int topGlow = Color.argb(Math.round(clamp01(innerGlowAlpha) * 255f), 255, 255, 255);
+            int botGlow = Color.argb(Math.round(clamp01(innerGlowAlpha) * 255f), 255, 255, 255);
             glowPaint.setShader(new LinearGradient(
-                    0f, 0f, 0f, Math.min(height * 0.45f, density * 18f),
-                    topGlow, Color.TRANSPARENT, Shader.TileMode.CLAMP));
+                    0f, height, 0f, Math.max(0f, height - density * 14f),
+                    botGlow, Color.TRANSPARENT, Shader.TileMode.CLAMP));
             canvas.drawPath(path, glowPaint);
         }
     }

@@ -47,7 +47,9 @@ public final class CouiGlassKeyDrawable extends Drawable {
     private final Paint neighborFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint neighborRimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint waveformPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint popupShadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF waveBarRect = new RectF();
+    private final RectF shadowRectF = new RectF();
 
     private int fillArgb;
     private int activatedFillArgb;
@@ -238,8 +240,9 @@ public final class CouiGlassKeyDrawable extends Drawable {
         if (w <= 1 || h <= 1) return;
 
         // Uniform 39dp ColorOS 17 circular glass pills for icon toolbar buttons (matches reference 1:1),
-        // while wide chips (e.g. Undo pill) stay clean rounded capsules!
-        boolean isCirclePill = role == ROLE_CIRCLE_PILL && w <= Math.round(h * 1.45f);
+        // while wide top-bar capsules (e.g. Undo pill) stay sleek 38dp-tall capsules.
+        // IMPORTANT: NEVER cap height on ROLE_CHIP (Clipboard cards / suggestions need full height!).
+        boolean isCirclePill = role == ROLE_CIRCLE_PILL && w <= Math.round(h * 1.80f);
         if (isCirclePill) {
             int size = Math.min(Math.min(w, h), Math.round(39f * density));
             if (size > 0) {
@@ -248,7 +251,7 @@ public final class CouiGlassKeyDrawable extends Drawable {
                 w = size;
                 h = size;
             }
-        } else if (role == ROLE_CIRCLE_PILL || role == ROLE_CHIP) {
+        } else if (role == ROLE_CIRCLE_PILL) {
             int maxH = Math.round(38f * density);
             if (h > maxH) {
                 top += (h - maxH) / 2;
@@ -271,6 +274,17 @@ public final class CouiGlassKeyDrawable extends Drawable {
         int saved = canvas.save();
         canvas.translate(left, top);
         try {
+            // Soft floating elevation haze behind ColorOS 17 glass key popups so they lift crisply off keys
+            if (role == ROLE_POPUP && w > 8 && h > 8) {
+                float padOut = 2.5f * density;
+                popupShadowPaint.setColor(dark ? 0x38000000 : 0x1E000000);
+                shadowRectF.set(-padOut * 0.4f, padOut * 0.7f, w + padOut * 0.4f, h + padOut * 1.3f);
+                canvas.drawRoundRect(shadowRectF, effRadius + padOut * 0.3f, effRadius + padOut * 0.3f, popupShadowPaint);
+                popupShadowPaint.setColor(dark ? 0x22000000 : 0x10000000);
+                shadowRectF.set(-padOut, padOut * 1.1f, w + padOut, h + padOut * 2.1f);
+                canvas.drawRoundRect(shadowRectF, effRadius + padOut * 0.6f, effRadius + padOut * 0.6f, popupShadowPaint);
+            }
+
             if (cached != null) {
                 canvas.drawBitmap(cached, 0f, 0f, bitmapPaint);
             } else {
@@ -399,7 +413,7 @@ public final class CouiGlassKeyDrawable extends Drawable {
         if (right > left && bottom > top) {
             int ow = right - left;
             int oh = bottom - top;
-            if (role == ROLE_CIRCLE_PILL && ow <= Math.round(oh * 1.45f)) {
+            if (role == ROLE_CIRCLE_PILL && ow <= Math.round(oh * 1.80f)) {
                 int size = Math.min(Math.min(ow, oh), Math.round(39f * density));
                 int cl = left + (ow - size) / 2;
                 int ct = top + (oh - size) / 2;
