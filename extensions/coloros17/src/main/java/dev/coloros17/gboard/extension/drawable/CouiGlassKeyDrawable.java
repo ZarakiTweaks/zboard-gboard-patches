@@ -1,6 +1,5 @@
 package dev.coloros17.gboard.extension.drawable;
 
-import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
@@ -18,12 +17,8 @@ import dev.coloros17.gboard.extension.shader.CouiContourShaderEngine;
 import dev.coloros17.gboard.extension.shader.CouiSpotlightShader;
 
 /**
- * ColorOS 17 Frosted Glass Keycap / Pill Drawable.
- * - Pre-rendered COUI-Kit AGSL contour & inner-glow LRU bitmap cache for 120fps idle draws.
- * - Supports live fingertip AGSL radial spotlight bloom on press.
- * - Supports Neighbor Key Proximity Glow: nearby keys illuminate with a directional edge catchlight
- *   and soft ambient glow facing the pressed key!
- * - Supports the signature ColorOS 17 7-bar audio waveform icon centered on the spacebar.
+ * Frosted glass keycap and pill drawable with AGSL contour bevels, active press spotlight,
+ * directional neighbor proximity glow, and optional centered 7-bar spacebar waveform.
  */
 public final class CouiGlassKeyDrawable extends Drawable {
     public static final int ROLE_LETTER = 0;
@@ -33,7 +28,6 @@ public final class CouiGlassKeyDrawable extends Drawable {
     public static final int ROLE_CHIP = 4;
     public static final int ROLE_POPUP = 5;
 
-    // Exact 7-bar ColorOS 17 / XiaoBu spacebar waveform bar heights (measured from reference 6x zoom)
     private static final float[] WAVEFORM_RATIOS = {0.18f, 0.50f, 1.00f, 0.68f, 0.30f, 0.50f, 0.18f};
 
     private final Drawable original;
@@ -248,9 +242,8 @@ public final class CouiGlassKeyDrawable extends Drawable {
         int h = bottom - top;
         if (w <= 1 || h <= 1) return;
 
-        // Uniform 43.5dp ColorOS 17 circular glass pills (~8% bigger than 40.5dp!),
-        // while wide top-bar capsules stay true full-capsule pills.
-        // IMPORTANT: NEVER cap height on ROLE_CHIP (Clipboard cards / suggestions need full height!).
+        // Cap toolbar/side-bar circular pills to 43.5dp while keeping wide capsules full-width.
+        // Never cap height on ROLE_CHIP so clipboard cards and multi-line chips keep full height.
         boolean isCirclePill = role == ROLE_CIRCLE_PILL && w <= Math.round(h * 2.25f);
         if (isCirclePill) {
             int size = Math.min(Math.min(w, h), Math.round(43.5f * density));
@@ -303,14 +296,13 @@ public final class CouiGlassKeyDrawable extends Drawable {
                     canvas, bitmapPaint, w, h, effRadius, effRadius, density, style, baseFill,
                     drawLineAlpha, drawGlowAlpha, dark, shadowColor);
 
-            // Neighbor proximity illumination: adjacent keys catch soft optical glow & bright rim
-            // on the side facing the pressed key!
+            // Neighbor proximity glow illuminating the edge facing the pressed key.
             if (neighborGlowProgress > 0.004f && neighborRadiusPx > 1f) {
                 ensureClipPath(w, h, effRadius);
                 float lx = neighborLightX - left;
                 float ly = neighborLightY - top;
                 float r = neighborRadiusPx;
-                int glowRgb = dark ? 0xFFFFFF : 0xFFFFFF;
+                int glowRgb = 0xFFFFFF;
                 int fillAlpha = Math.round(neighborGlowProgress * (dark ? 54f : 72f));
                 int rimAlpha = Math.round(neighborGlowProgress * (dark ? 155f : 190f));
 

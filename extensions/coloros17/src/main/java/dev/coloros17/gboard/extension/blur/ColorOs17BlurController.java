@@ -152,7 +152,7 @@ public final class ColorOs17BlurController {
         if (!externalBlur) {
             boolean wantNav = isDocked && cfg.seamlessNavBar && inputView != null
                     && inputView.getPaddingBottom() > 0;
-            float bottomRadius = isDocked ? (wantNav ? 0f : 0f) : topRadius;
+            float bottomRadius = isDocked ? 0f : topRadius;
 
             if (wantNav && wantBlur) {
                 navStripJoined = updateNavigationStrip(inputView, cfg.blurRadiusPx, palette.panelFill);
@@ -176,7 +176,7 @@ public final class ColorOs17BlurController {
             clearNavigationStrip();
         }
 
-        // Always apply ColorOS 17 panel top luminous contour rim overlay (standalone AND coexisting!)
+        // Apply the top panel contour rim overlay in both standalone and coexisting modes.
         updatePanelContourOverlay(keyboardRoot, w, h, topRadius, cfg, palette, density);
     }
 

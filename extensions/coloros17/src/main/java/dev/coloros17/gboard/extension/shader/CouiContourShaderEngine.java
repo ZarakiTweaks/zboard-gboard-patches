@@ -16,17 +16,11 @@ import android.util.LruCache;
 import androidx.annotation.RequiresApi;
 
 /**
- * Authentic ColorOS 17 Luminous Contour & Liquid Glass Material Shader Engine.
- * Calibrated directly against pixel luminance profiles sampled from OPPO CPH2797 ColorOS 17
- * Calculator (floating glass circles & segmented capsule) and Breeno Keyboard on pure OLED black:
+ * ColorOS 17 luminous contour and frosted glass shader engine.
  *
- * Key ColorOS 17 optical traits:
- * 1. Soft, thicker (~2.2-3.4dp) feathered optical bevel rim peaking ~1.2px inward (NEVER a harsh
- *    1px white needle outline at pixel 0!).
- * 2. Asymmetric vertical glass refraction: crisp soft top bevel + thicker, pillowy bottom luminous
- *    bevel & deep inward glass bloom (~7-12dp), leaving the key/button center darker & richer.
- * 3. Smooth vertical-side fade on rectangular keys/panels; graceful opposing diagonal arcs on circles.
- * 4. Soft-light dithered inner glow for zero banding + 64-entry LRU Bitmap cache for locked 120 fps.
+ * <p>Uses a hardware-accelerated AGSL {@link RuntimeShader} on API 33+ canvases (with an LRU-cached
+ * software fallback pre-API 33) to render squircle/circular glass fills, feathered top/bottom
+ * optical bevels, crisp edge hairlines, and dithered inward mist.
  */
 public final class CouiContourShaderEngine {
     public static final int STYLE_KEY = 0;
@@ -37,6 +31,7 @@ public final class CouiContourShaderEngine {
 
     private static final LruCache<String, Bitmap> BITMAP_CACHE = new LruCache<>(64);
     private static final Object SHADER_LOCK = new Object();
+    private static final Paint AGSL_PAINT = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private static volatile boolean shaderInitAttempted;
     private static volatile Object compiledContourShader; // RuntimeShader on API 33+
@@ -106,9 +101,7 @@ public final class CouiContourShaderEngine {
             + "    float dirTop;\n"
             + "    float dirBot;\n"
             + "    if (uTopOnly > 0.5) {\n"
-            + "        // Curved top panel contour rim (calibrated to user's Breeno top-rim reference):\n"
-            + "        // Traces cleanly across the top edge and curves smoothly around both top corners,\n"
-            + "        // becoming progressively more translucent toward the outer left/right edges.\n"
+            + "        // Curved top panel contour rim that tapers into translucency toward the outer corners.\n"
             + "        float cornerSpan = max(uTopRadius * 1.18, 22.0);\n"
             + "        float verticalCurveFade = 1.0 - smoothstep(0.0, cornerSpan, fragCoord.y);\n"
             + "        float stripTailFade = 1.0 - smoothstep(0.42, 0.86, yNorm);\n"
@@ -116,17 +109,14 @@ public final class CouiContourShaderEngine {
             + "        dirTop = verticalCurveFade * stripTailFade * edgeTranslucency;\n"
             + "        dirBot = 0.0;\n"
             + "    } else if (uIsCircle > 0.5) {\n"
-            + "        // Native ColorOS 17 circular glass button (matched 1:1 to OPPO CPH2797 Back circle):\n"
-            + "        // Lush top & bottom luminous cushions with near-zero side stroke so it feels pillowy!\n"
+            + "        // Circular glass pills with top/bottom arcs and minimal horizontal side stroke.\n"
             + "        float2 nDir = normalize(p + float2(1e-5, 0.0));\n"
             + "        float topArc = smoothstep(-0.05, 0.96, dot(nDir, normalize(float2(-0.08, -0.997))));\n"
             + "        float botArc = smoothstep(-0.08, 0.96, dot(nDir, normalize(float2(0.08, 0.997))));\n"
             + "        dirTop = mix(uSideMinFactor, 1.0, topArc);\n"
             + "        dirBot = mix(uSideMinFactor, 1.0, botArc);\n"
             + "    } else {\n"
-            + "        // Native ColorOS 17 squircle keys & capsules (matched to Breeno on Black):\n"
-            + "        // Soft, slightly thicker top & bottom bevels wrapping smoothly around corners\n"
-            + "        // while tapering to a whisper along straight vertical walls.\n"
+            + "        // Squircle keys and capsules with top/bottom bevels tapering along vertical sides.\n"
             + "        float topY = 1.0 - smoothstep(-0.84, 0.14, ny);\n"
             + "        float botY = smoothstep(-0.14, 0.84, ny);\n"
             + "        float midVertical = (1.0 - smoothstep(0.32, 0.94, abs(ny))) * smoothstep(0.62, 0.98, nx);\n"
@@ -134,16 +124,13 @@ public final class CouiContourShaderEngine {
             + "        dirTop = topY * sideAtten;\n"
             + "        dirBot = botY * sideAtten;\n"
             + "    }\n"
-            + "    // Soft, thicker feathered ColorOS 17 optical bevel (peaks ~1.8px inside edge, NEVER a thin\n"
-            + "    // 1px needle line; feathers smoothly inward across ~4-7px!)\n"
-            + "    // IMPORTANT: SkSL requires smoothstep(low, high, x) with strictly low < high!\n"
+            + "    // Feathered optical bevel. SkSL requires smoothstep(low, high, x) with strictly low < high.\n"
             + "    float outerSoft = 1.0 - smoothstep(-2.45, 0.65, d);\n"
             + "    float topInward = smoothstep(-uTopRimWidth, -1.10, d);\n"
             + "    float topBevel = (powFast(clamp(topInward, 0.0, 1.0), 1.80) * 0.68 + topInward * 0.32) * outerSoft;\n"
             + "    float botInward = smoothstep(-uBottomRimWidth, -1.10, d);\n"
             + "    float botBevel = (powFast(clamp(botInward, 0.0, 1.0), 1.65) * 0.62 + botInward * 0.38) * outerSoft;\n"
-            + "    // Crisp 1-2px optical edge hairline layered over the soft bevel\n"
-            + "    // (extra crisp & prominent along the top edge when Enter/Search is colored!)\n"
+            + "    // Subtle 1-2px optical edge hairline layered over the soft bevel.\n"
             + "    float crispEdge = (1.0 - smoothstep(-1.55, 0.35, d)) * smoothstep(-2.45, -0.50, d);\n"
             + "    float crispTopMul = (uActionSheen > 0.5) ? 2.55 : ((uTopOnly > 0.5) ? 0.88 : 0.72);\n"
             + "    float crispBotMul = (uActionSheen > 0.5) ? 1.05 : 0.62;\n"
@@ -223,9 +210,8 @@ public final class CouiContourShaderEngine {
     }
 
     /**
-     * Renders a ColorOS 17 luminous glass surface directly with hardware-accelerated AGSL on
-     * API 33+ hardware Canvases (zero Bitmap allocations, 120fps GPU display list!), falling back
-     * to the LRU-cached software Bitmap only when drawing to a software Canvas or pre-API 33.
+     * Draws directly via hardware-accelerated AGSL on API 33+ canvases (avoiding per-key bitmap
+     * allocations), falling back to the LRU-cached software bitmap on older APIs or software canvases.
      */
     public static void drawHardwareOrCached(
             Canvas canvas,
@@ -321,9 +307,7 @@ public final class CouiContourShaderEngine {
                 boolean isPanel = style == STYLE_PANEL_TOP;
                 boolean isPopup = style == STYLE_POPUP;
 
-                // Soft, thicker (+1.5-2px) feathered bevel widths calibrated 1:1 to OPPO CPH2797
-                // ColorOS 17 Back circle (17-18-20) & Breeno on Black:
-                // Always >= 4.0px so -uTopRimWidth / -uBottomRimWidth < -1.10 strictly in SkSL!
+                // Always >= 4.0px so -uTopRimWidth / -uBottomRimWidth stays strictly < -1.10 in SkSL.
                 float topRimW = isPanel
                         ? Math.max(4.0f, 2.0f * density)
                         : (isCircle ? Math.max(5.2f, 2.7f * density) : Math.max(5.0f, 2.6f * density));
@@ -334,14 +318,12 @@ public final class CouiContourShaderEngine {
                 float topRimAlpha = clamp01(lineAlpha);
                 float botRimAlpha = isPanel ? 0f : clamp01(lineAlpha * (style == STYLE_ACTION ? 0.65f : 1.12f));
 
-                // Deep velvety inner glass mist (~10-16dp inward feather)
                 float innerDepth = isPanel
                         ? Math.min(h * 0.42f, 11f * density)
                         : (isPopup ? Math.min(minHalf * 0.85f, 14f * density)
                         : (isCircle ? Math.min(minHalf * 0.92f, 15f * density)
                         : Math.min(minHalf * 0.75f, 12f * density)));
 
-                // Near-zero side stroke on circles & keys (matches 17-18-20's pure top/bottom pillow!)
                 float sideMin = isCircle ? 0.07f : (isPopup ? 0.14f : 0.10f);
                 boolean isFullPill = !isPanel && clampedTopR >= minHalf - 0.75f && clampedBotR >= minHalf - 0.75f;
 
@@ -365,9 +347,8 @@ public final class CouiContourShaderEngine {
                 shader.setFloatUniform("uActionSheen", style == STYLE_ACTION ? 1f : 0f);
                 shader.setFloatUniform("uIsCircle", isCircle ? 1f : 0f);
 
-                Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-                paint.setShader(shader);
-                canvas.drawRect(0f, 0f, width, height, paint);
+                AGSL_PAINT.setShader(shader);
+                canvas.drawRect(0f, 0f, width, height, AGSL_PAINT);
                 return true;
             }
         } catch (Throwable err) {

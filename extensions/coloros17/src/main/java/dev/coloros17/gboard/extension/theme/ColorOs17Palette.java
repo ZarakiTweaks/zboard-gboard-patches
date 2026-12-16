@@ -5,8 +5,8 @@ import android.content.res.Configuration;
 import android.graphics.Color;
 
 /**
- * Resolved ColorOS 17 keyboard visual tokens for a given Dark/Light mode and user configuration.
- * Calibrated directly against OPPO CPH2797 ColorOS 17, COUI-Kit, XiaoBu Light, and reference dark glass.
+ * Resolved ColorOS 17 keyboard color and contour tokens for the active Dark/Light theme
+ * and user configuration.
  */
 public final class ColorOs17Palette {
     public final boolean dark;
@@ -128,13 +128,11 @@ public final class ColorOs17Palette {
                 : HctColorUtil.contrastForeground(enterAccent);
 
         if (dark) {
-            // Calibrated directly against OPPO CPH2797 ColorOS 17 Calculator (16:54) & Breeno on Black:
-            // Deeper smoked obsidian panel + slightly darker key interior so the soft thicker ColorOS
-            // luminous bevel & pillowy bottom inner glow stand out with true 3D liquid-glass depth!
+            // Smoked dark obsidian panel and translucent keys so the top/bottom contour bevel reads cleanly.
             int panelAlpha = solid ? 255
-                    : (cfg.panelOpacity >= 0 ? percentToAlpha(cfg.panelOpacity) : 168); // ~66% deep obsidian glass
+                    : (cfg.panelOpacity >= 0 ? percentToAlpha(cfg.panelOpacity) : 168);
             int letterAlpha = solid ? 255
-                    : (cfg.keyOpacity >= 0 ? percentToAlpha(cfg.keyOpacity) : 36); // ~14% smoked key body -> lum ~44 on black
+                    : (cfg.keyOpacity >= 0 ? percentToAlpha(cfg.keyOpacity) : 36);
             int modAlpha = solid ? 255 : Math.max(20, Math.round(letterAlpha * 0.84f));
             int spaceAlpha = solid ? 255 : Math.max(26, Math.round(letterAlpha * 0.96f));
             int pillAlpha = solid ? 255 : Math.max(22, Math.round(letterAlpha * 0.88f));
@@ -174,11 +172,11 @@ public final class ColorOs17Palette {
                     cfg.version
             );
         } else {
-            // Milky ColorOS 17 frosted glass matching XiaoBu Light & OPPO Clock Light floating chrome.
+            // Light frosted glass tokens.
             int panelAlpha = solid ? 255
-                    : (cfg.panelOpacity >= 0 ? percentToAlpha(cfg.panelOpacity) : 198); // ~78%
+                    : (cfg.panelOpacity >= 0 ? percentToAlpha(cfg.panelOpacity) : 198);
             int letterAlpha = solid ? 255
-                    : (cfg.keyOpacity >= 0 ? percentToAlpha(cfg.keyOpacity) : 228); // ~89%
+                    : (cfg.keyOpacity >= 0 ? percentToAlpha(cfg.keyOpacity) : 228);
             int modAlpha = solid ? 255 : Math.max(120, Math.round(letterAlpha * 0.82f));
             int spaceAlpha = solid ? 255 : Math.min(244, letterAlpha + 6);
             int pillAlpha = solid ? 255 : Math.max(180, Math.round(letterAlpha * 0.94f));

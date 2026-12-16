@@ -5,9 +5,8 @@ import android.content.Context;
 import java.lang.reflect.Method;
 
 /**
- * Reflection bridge to OPPO ColorOS 17 native O-Haptics linear motor keyboard waveform (EffectType 490),
- * discovered from Secure Keyboard_17.0.5.apk (com.oplus.securitykeyboardui.a).
- * Fails cleanly and caches unavailability on non-OPPO/OnePlus devices.
+ * Reflection bridge to OPPO/OnePlus O-Haptics linear motor keyboard tap waveform (EffectType 490).
+ * Fails cleanly and caches unavailability on devices without OPlus linear motor support.
  */
 public final class OplusHaptics {
     private static final int COLOROS17_KEYBOARD_TAP_EFFECT = 490;

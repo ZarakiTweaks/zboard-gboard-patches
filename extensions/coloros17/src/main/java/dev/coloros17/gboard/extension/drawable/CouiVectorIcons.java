@@ -1,7 +1,6 @@
 package dev.coloros17.gboard.extension.drawable;
 
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.ColorFilter;
 import android.graphics.CornerPathEffect;
 import android.graphics.LinearGradient;
@@ -14,12 +13,7 @@ import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 
 /**
- * Pixel-calibrated ColorOS 17 / XiaoBu Keyboard outline vector icons:
- * - Microphone (hollow capsule + U cradle + stem/foot)
- * - Emoji smiley (thin hollow ring + crisp eyes + warm arc)
- * - Shift arrow (rounded hollow up-arrow; fills when shifted/activated)
- * - Backspace (sleek pointed-left rounded pentagon + centered cross)
- * - Back arrow (ColorOS 17 Settings circular top-bar back button)
+ * Procedural ColorOS 17 outline vector icons for keyboard keys, toolbar controls, and settings.
  */
 public final class CouiVectorIcons {
     public static final int ICON_MIC = 1;
@@ -253,9 +247,7 @@ public final class CouiVectorIcons {
         }
 
         /**
-         * Authentic ColorOS 17 / Breeno top-left Toolbox / Briefcase icon
-         * (measured directly from Breeno reference 4x zoom: rounded box, top arched handle,
-         *  clean horizontal seam & centered vertical clasp tick).
+         * Top-left toolbox briefcase icon.
          */
         private void drawToolbox(Canvas canvas, float s) {
             strokePaint.setPathEffect(null);
@@ -342,8 +334,7 @@ public final class CouiVectorIcons {
         }
 
         /**
-         * Vibrant ColorOS / Breeno gradient Writing Tools icon (outlined diagonal pencil +
-         * upper-left warm orange sparkle + lower-right sky-blue sparkle).
+         * Pastel gradient Writing Tools icon (diagonal outlined pencil with two 4-point sparkles).
          */
         private void drawWritingToolsGradient(Canvas canvas, float s) {
             strokePaint.setPathEffect(null);
@@ -418,8 +409,6 @@ public final class CouiVectorIcons {
         }
 
         private void drawBackArrow(Canvas canvas, float s) {
-            // Calibrated 1:1 against native OPPO CPH2797 ColorOS 17 circular back arrow (17-18-20):
-            // Sleek, crisp thin stroke (~1.24u), generous horizontal shaft, wide 45-degree chevron
             strokePaint.setPathEffect(null);
             strokePaint.setStrokeWidth(1.24f * s);
             canvas.drawLine(19.6f * s, 12.0f * s, 4.8f * s, 12.0f * s, strokePaint);

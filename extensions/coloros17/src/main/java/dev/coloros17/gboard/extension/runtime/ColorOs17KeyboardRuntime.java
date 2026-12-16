@@ -40,15 +40,11 @@ import dev.coloros17.gboard.extension.theme.ColorOs17Prefs;
 import dev.coloros17.gboard.extension.theme.CouiTypefaceLoader;
 
 /**
- * Main ColorOS 17 UI Orchestrator hooked onto Gboard's unobfuscated InputView lifecycle.
+ * Main UI orchestrator hooked onto Gboard's InputView and AccessPointsPanelV2 lifecycles.
  *
- * Features:
- * - O(1) steady-frame fast path (< 0.05 ms overhead at 120 fps)
- * - Authentic COUI-Kit glass keycaps, panel blur, contour glow, and Monet Enter button
- * - Clean ColorOS 17 toolbar padding, zero double backgrounds, right-aligned pinned tools
- * - Native OPPO / ColorOS 17 outline icons (Mic, Emoji, Shift, Backspace) & spacebar waveform
- * - Native OPPO Sans / One Sans typography & optional top-row number hint hiding
- * - Fast cached neighbor key lookup for 120 fps Neighbor Key Proximity Glow
+ * <p>Applies live frosted-glass panel blur, AGSL contour keycaps, Monet Enter styling, ColorOS
+ * outline icons and system typography, sub-panel glass theming (Toolbox, Emoji, Text Editing,
+ * One-Handed), and cached neighbor key lookup for proximity glow animations.
  */
 public final class ColorOs17KeyboardRuntime {
     private static final String DOCKED_ROOT_TAG = ".keyboard-base-area.keyboard-outline";
@@ -116,8 +112,7 @@ public final class ColorOs17KeyboardRuntime {
     }
 
     /**
-     * Themes Gboard's Toolbox Overflow Menu (AccessPointsPanelV2: Settings, Sticker, GIF, Theme,
-     * One-handed, Text editing, and Edit button) in matching ColorOS 17 frosted glass pills!
+     * Themes Gboard's toolbox overflow menu (AccessPointsPanelV2) in matching frosted glass pills.
      */
     private static void styleAccessPointsPanel(View panelView) {
         try {
@@ -134,7 +129,7 @@ public final class ColorOs17KeyboardRuntime {
             float glowAlpha = keyContour ? palette.keyInnerGlowAlpha * 0.90f : 0f;
             Typeface tf = cfg.oppoFontEnabled ? CouiTypefaceLoader.getKeyTypeface() : null;
 
-            // Make panel & immediate opaque wrapper transparent so our blurred keyboard glass shows through!
+            // Make panel & immediate opaque wrapper transparent so the blurred keyboard glass shows through.
             panelView.setBackgroundColor(Color.TRANSPARENT);
             if (panelView.getParent() instanceof View parentView
                     && !(parentView.getTag() instanceof String s && s.contains(".keyboard-base-area"))) {
@@ -336,7 +331,7 @@ public final class ColorOs17KeyboardRuntime {
             int h = v.getHeight();
             if (w <= 0 || h <= 0) continue;
             v.getLocationOnScreen(loc);
-            // Distance from touch point to closest point on key rect (much more accurate for wide spacebar!)
+            // Measure distance from touch point to closest point on key rect (more accurate for wide keys).
             float closestX = Math.max(loc[0], Math.min(touchScreenX, loc[0] + w));
             float closestY = Math.max(loc[1], Math.min(touchScreenY, loc[1] + h));
             float dx = closestX - touchScreenX;
@@ -412,7 +407,7 @@ public final class ColorOs17KeyboardRuntime {
 
         ColorOs17Palette palette = ColorOs17Palette.resolve(context, cfg);
 
-        // Ultra-fast O(1) steady-state check: skip all work on idle typing frames!
+        // Fast steady-state check: skip work on idle typing frames.
         View cachedRoot = state.keyboardRoot != null ? state.keyboardRoot.get() : null;
         boolean forceTextColors = cfg.themeMode != ColorOs17Prefs.THEME_AUTO;
         boolean canaryStale = false;
@@ -531,8 +526,8 @@ public final class ColorOs17KeyboardRuntime {
     }
 
     /**
-     * Scans visible siblings of .keyboard-base-area inside InputView (such as Gboard's
-     * AccessPointsPanelV2 Toolbox overlay menu) so popup panels match our ColorOS 17 glass theme!
+     * Scans visible siblings of .keyboard-base-area inside InputView (such as AccessPointsPanelV2
+     * and one-handed side controls) so overlay panels match the frosted glass theme.
      */
     private static void collectOverlayPanels(View view, View skipSubtree, SessionState state) {
         if (view == null || view == skipSubtree || view.getVisibility() != View.VISIBLE) return;
@@ -677,8 +672,7 @@ public final class ColorOs17KeyboardRuntime {
         if (tag == null || tag.isEmpty()) return 0;
         if (hasToken(tag, ".for-candidate-key")) return 0;
 
-        // Hide stock horizontal header/body dividers & opaque mic-protection discs (eliminates
-        // horizontal seams in Translate/Rambler & stray grey circles behind Rambler's right mic!)
+        // Hide stock horizontal header/body dividers & opaque mic-protection discs.
         if (tag.contains(".divider.horizontal")
                 || tag.equals(".background-icon.for-mic-protection")
                 || tag.startsWith(".background-icon.for-mic-protection.")
@@ -687,8 +681,7 @@ public final class ColorOs17KeyboardRuntime {
             return KIND_HIDE_DECOR;
         }
 
-        // Soften Rambler's pulsing active-mic ring so it never stacks a harsh double circle over
-        // our ColorOS 17 circular glass mic button
+        // Soften active voice-mic pulse rings so they do not stack harshly over circular glass pills.
         if (tag.equals(".voice-active-mic-circle")
                 || tag.startsWith(".voice-active-mic-circle.")
                 || tag.contains(".for-voice-ring-animation")) {
@@ -703,12 +696,12 @@ public final class ColorOs17KeyboardRuntime {
             return KIND_ACTION_KEY;
         }
 
-        // Inner surfaces (header/body/candidates/expression footer) must be transparent over blur!
+        // Inner surfaces (header/body/candidates/expression footer) stay transparent over backdrop blur.
         if (!isRoot && isInnerSurfaceTag(tag)) {
             return KIND_SURFACE;
         }
 
-        // Top toolbar circular buttons, back buttons & mic pills (includes Translate back & Rambler sticky mic!)
+        // Top toolbar circular buttons, back buttons, mic pills, and one-handed side controls.
         if (tag.equals(".access-point-menu-icon")
                 || tag.startsWith(".access-point-menu-icon.")
                 || tag.equals(".access-point-entry-menu-icon")
@@ -730,7 +723,7 @@ public final class ColorOs17KeyboardRuntime {
             return KIND_CIRCLE_PILL;
         }
 
-        // Emoji / expression header category circles (only show frosted circle when selected!)
+        // Emoji / expression header category circles (rendered only when selected).
         if (tag.equals(".icon.for-category-key")
                 || tag.startsWith(".icon.for-category-key.")
                 || tag.equals(".expression-category-item-tablet")
@@ -941,8 +934,7 @@ public final class ColorOs17KeyboardRuntime {
                     }
                     claimedPillHosts.put(pillTarget, Boolean.TRUE);
                     clearToolbarNestedDrawables(pillTarget, t.tag, state);
-                    // Rambler's right sticky-mic uses ImageView src (@drawable solid grey circle):
-                    // clear its src so our frosted glass circle renders cleanly without a grey fill!
+                    // Voice sticky-mic uses an ImageView src solid disc; clear it so the glass circle renders cleanly.
                     if (pillTarget instanceof ImageView stickyImg
                             && t.tag.startsWith(".background-icon.for-sticky-mic")
                             && stickyImg.getDrawable() != null) {
@@ -1163,7 +1155,7 @@ public final class ColorOs17KeyboardRuntime {
         // Sort by existing left edge so user's custom drag order is always preserved
         Collections.sort(items, (a, b) -> Integer.compare(a.getLeft(), b.getLeft()));
 
-        // Uniform ~7dp gaps between all right-side 43.5dp circles (including Clipboard <-> Mic!)
+        // Even ~7dp gaps between right-side 43.5dp circles.
         int slotW = Math.round(50.5f * density);
         int availW = barW - bar.getPaddingLeft() - bar.getPaddingRight();
         if (count * slotW > availW) {
@@ -1245,9 +1237,8 @@ public final class ColorOs17KeyboardRuntime {
     }
 
     /**
-     * Clears nested Gboard ripple/circle backgrounds, foregrounds, AND any duplicate CouiGlassKeyDrawable
-     * inside toolbar buttons (Translate, Clipboard, Sticker, GIF, Mic, Entry Menu) so ONLY ONE
-     * single clean ColorOS 17 circular glass pill is ever rendered per button!
+     * Clears nested Gboard ripple/circle backgrounds and foregrounds inside toolbar buttons
+     * so only a single circular glass pill is rendered per button.
      */
     private static void clearToolbarNestedDrawables(View pillTarget, String sourceTag, SessionState state) {
         clearRedundantForeground(pillTarget, state);
@@ -1265,8 +1256,7 @@ public final class ColorOs17KeyboardRuntime {
             }
         }
 
-        // Clear ALL nested child backgrounds/foregrounds inside the pill slot — including any
-        // previously applied duplicate CouiGlassKeyDrawable on a child FrameLayout!
+        // Clear nested child backgrounds/foregrounds inside the pill slot.
         if (pillTarget instanceof ViewGroup vg) {
             clearChildContainerDrawables(vg, state);
         }
@@ -1358,8 +1348,7 @@ public final class ColorOs17KeyboardRuntime {
             if (role == CouiGlassKeyDrawable.ROLE_LETTER
                     || role == CouiGlassKeyDrawable.ROLE_MODIFIER
                     || role == CouiGlassKeyDrawable.ROLE_SPACE) {
-                // Consistent midpoint horizontal & vertical spacing (~14px h-gap) across ALL keys
-                // including letters, spacebar, emoji, comma, period & modifiers!
+                // Uniform horizontal key spacing across letters, spacebar, and modifiers.
                 normalizeKeyVisualInset(visualInset, view, role, density);
             } else if (role == CouiGlassKeyDrawable.ROLE_CHIP && visualInset.isEmpty()) {
                 int p = Math.round(3.5f * density);
@@ -1381,11 +1370,10 @@ public final class ColorOs17KeyboardRuntime {
             glass.clearDynamicEffects();
         }
 
-        // Clear Gboard's Material backgroundTintList so it never paints a flat grey veil over glass!
+        // Clear Gboard's Material backgroundTintList so it does not paint an opaque veil over glass.
         clearBackgroundTint(view, state);
 
-        // Remove Gboard's harsh rectangular foreground ripple overlay on keys so our AGSL spotlight
-        // and Neighbor Key Proximity Glow shine cleanly!
+        // Remove Gboard's rectangular foreground ripple overlay so spotlight and neighbor glow read cleanly.
         if (role == CouiGlassKeyDrawable.ROLE_LETTER
                 || role == CouiGlassKeyDrawable.ROLE_MODIFIER
                 || role == CouiGlassKeyDrawable.ROLE_SPACE) {
@@ -1405,10 +1393,9 @@ public final class ColorOs17KeyboardRuntime {
     }
 
     /**
-     * Preserves Gboard's exact native vertical insets (keeping Enter top-aligned with the bottom
-     * row, spacebar full-height, and key labels perfectly centered vertically!) while normalizing
-     * horizontal spacing to a consistent ~5.3dp (~14px) gap across all keys and adding a 2x gap
-     * between Shift <-> Z and M <-> Backspace.
+     * Preserves Gboard's native vertical insets (keeping Enter aligned with the bottom row,
+     * spacebar full-height, and labels vertically centered) while normalizing horizontal gaps
+     * and widening the Shift-to-Z and M-to-Backspace breathing gap.
      */
     private static void normalizeKeyVisualInset(Rect inset, View view, int role, float density) {
         if (role == CouiGlassKeyDrawable.ROLE_SPACE) {
@@ -1442,13 +1429,6 @@ public final class ColorOs17KeyboardRuntime {
         }
     }
 
-    private static void tightenKeyVisualInset(Rect inset, float density) {
-        // Keep Gboard's native vertical inset on Enter so its top/bottom align 1:1 with the bottom row!
-        int uniformH = Math.round(2.65f * density);
-        inset.left = uniformH;
-        inset.right = uniformH;
-    }
-
     private static void clearBackgroundTint(View view, SessionState state) {
         ColorStateList tint = view.getBackgroundTintList();
         if (tint != null) {
@@ -1471,25 +1451,11 @@ public final class ColorOs17KeyboardRuntime {
             float density,
             SessionState state) {
         boolean matchNormalKeys = cfg.enterAccentMode == ColorOs17Prefs.ACCENT_MATCH_KEYS;
-        if (!matchNormalKeys && cfg.enterCausticGlow) {
-            // Walk up 4 ancestor containers (SoftKeyView -> Row -> SoftKeyboardView -> Body)
-            // so the Enter/Search caustic glow NEVER clips against a row or body bottom boundary!
-            android.view.ViewParent p = view.getParent();
-            for (int depth = 0; depth < 4 && p instanceof ViewGroup parent; depth++) {
-                try {
-                    parent.setClipChildren(false);
-                    parent.setClipToPadding(false);
-                } catch (Throwable ignored) {
-                }
-                p = parent.getParent();
-            }
-        }
         clearRedundantForeground(view, state);
         clearBackgroundTint(view, state);
 
         if (matchNormalKeys) {
-            // Render Enter/Search key in exact normal frosted key glass with the EXACT SAME
-            // native bounds/insets as the colored Enter button (never shrink vertically with fallbackV!)
+            // Render Enter/Search in normal key glass while preserving its native inset bounds.
             if (view instanceof ImageView img && img.getDrawable() != null) {
                 Drawable currentImg = img.getDrawable();
                 CouiGlassKeyDrawable glass;
@@ -1572,7 +1538,6 @@ public final class ColorOs17KeyboardRuntime {
                     radiusPx,
                     actionLineAlpha,
                     palette.dark,
-                    cfg.enterCausticGlow,
                     palette.configVersion);
             if (view.getBackground() != null && !(view.getBackground() instanceof ColorDrawable)) {
                 state.replacedBackgrounds.putIfAbsent(view, view.getBackground());
@@ -1601,7 +1566,6 @@ public final class ColorOs17KeyboardRuntime {
                     radiusPx,
                     actionLineAlpha,
                     palette.dark,
-                    cfg.enterCausticGlow,
                     palette.configVersion);
         }
 
@@ -1696,9 +1660,8 @@ public final class ColorOs17KeyboardRuntime {
     }
 
     private static View resolveCirclePillTarget(View iconOrPill, String tag, float density) {
-        // For pinned toolbar buttons inside AccessPointsBar (Translate, Clipboard, Sticker, GIF),
-        // ALWAYS canonicalize onto the single AccessPointsBarItemSoftKeyView so two overlapping
-        // shapes can never stack inside the same button!
+        // Canonicalize pinned toolbar items onto AccessPointsBarItemSoftKeyView so nested
+        // shapes cannot stack inside the same button.
         View scan = iconOrPill;
         for (int depth = 0; depth < 4 && scan != null; depth++) {
             if (scan.getClass().getName().endsWith(".AccessPointsBarItemSoftKeyView")) {
@@ -1711,8 +1674,7 @@ public final class ColorOs17KeyboardRuntime {
             }
         }
         if (tag.startsWith(".background-icon.for-mic") || tag.startsWith(".background-icon.for-sticky-mic")) {
-            // Promote Mic/Rambler pill to its outer FrameLayout slot so it gets the exact same
-            // 43.5dp circle diameter as Toolbox, Translate & Clipboard (instead of 39dp inner box)!
+            // Promote mic pill to its outer FrameLayout slot so it matches the 43.5dp toolbar circles.
             if (iconOrPill.getParent() instanceof View parent) {
                 int pw = parent.getWidth();
                 int ph = parent.getHeight();
@@ -2042,7 +2004,7 @@ public final class ColorOs17KeyboardRuntime {
         } else if (!oppoIconsEnabled) {
             return false;
         } else if (tag.contains(".icon.for-access-point-icon.entry")) {
-            // Authentic Breeno top-left briefcase/toolbox icon
+            // Top-left toolbox briefcase icon
             iconType = CouiVectorIcons.ICON_TOOLBOX;
             sizeDp = 22.5f;
             state.entryIconCanary = new WeakReference<>(img);

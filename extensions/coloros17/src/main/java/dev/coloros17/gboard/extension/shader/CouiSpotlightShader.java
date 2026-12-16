@@ -18,6 +18,7 @@ import androidx.annotation.RequiresApi;
  */
 public final class CouiSpotlightShader {
     private static final Object LOCK = new Object();
+    private static final Paint AGSL_PAINT = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static volatile boolean initAttempted;
     private static volatile Object compiledShader; // RuntimeShader on API 33+
 
@@ -37,7 +38,7 @@ public final class CouiSpotlightShader {
             + "    float dist = length(L);\n"
             + "    if (dist >= radius) return half4(0.0);\n"
             + "    float diff = max(uDiffuseAndHeight.y / max(dist, 1.0), 0.0);\n"
-            + "    float att = smoothstep(1.0, 0.0, dist / radius);\n"
+            + "    float att = 1.0 - smoothstep(0.0, 1.0, dist / radius);\n"
             + "    float3 lit = (uLightColorAndAmbient.w + uDiffuseAndHeight.x * diff) * uLightColorAndAmbient.rgb;\n"
             + "    lit *= att * 1.45 * intensity;\n"
             + "    float n = (randNoise(fragCoord * 0.0025) - 0.5) * 0.03;\n"
@@ -110,10 +111,9 @@ public final class CouiSpotlightShader {
                     Color.blue(tintColor) / 255f,
                     0.38f);
             shader.setFloatUniform("uDiffuseAndHeight", 0.55f, 160f);
-            Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            paint.setShader(shader);
-            paint.setBlendMode(dark ? BlendMode.PLUS : BlendMode.SRC_OVER);
-            canvas.drawRect(0f, 0f, width, height, paint);
+            AGSL_PAINT.setShader(shader);
+            AGSL_PAINT.setBlendMode(dark ? BlendMode.PLUS : BlendMode.SRC_OVER);
+            canvas.drawRect(0f, 0f, width, height, AGSL_PAINT);
             return true;
         }
     }

@@ -1,6 +1,5 @@
 package dev.coloros17.gboard.extension.drawable;
 
-import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
@@ -12,9 +11,8 @@ import android.graphics.drawable.Drawable;
 import dev.coloros17.gboard.extension.shader.CouiContourShaderEngine;
 
 /**
- * Non-intrusive ViewOverlay Drawable for the ColorOS 17 Keyboard Panel Top Contour Rim & Soft Glow.
- * Renders only a shallow top band (matching the rounded top corners) so memory and GPU overhead
- * stay negligible while tracing the curved top edge with razor-sharp ColorOS 17 specular light!
+ * ViewOverlay drawable that renders the top rounded contour rim and subtle inward glow
+ * along the upper edge of the keyboard panel.
  */
 public final class CouiPanelContourDrawable extends Drawable {
     private final float density;

@@ -2,7 +2,6 @@ package dev.coloros17.gboard.extension.settings;
 
 import android.app.Activity;
 import android.content.SharedPreferences;
-import android.content.res.ColorStateList;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -19,7 +18,6 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
-import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -39,19 +37,15 @@ import dev.coloros17.gboard.extension.theme.CouiTypefaceLoader;
 import dev.coloros17.gboard.extension.theme.HctColorUtil;
 
 /**
- * Authentic ColorOS 17 Settings Activity (calibrated against OPPO CPH2797 Clock/System Settings):
- * - Pure OLED #000000 (Dark) / #F0F1F2 (Light) page surface
- * - Floating circular frosted-glass back button + Reset glass pill + OPPO Sans typography
- * - Borderless squircle grouped cards (#1A1A1A dark / #FFFFFF light, 22dp radius, clean inset dividers)
- * - Authentic ColorOS 17 Monet-accented pill switches, segmented controls & sliders
- * - Compact inline test field to summon the live Gboard directly (no synthetic preview card)
+ * Live customization screen for ColorOS 17 Gboard settings, styled with ColorOS 17 grouped cards,
+ * floating glass header controls, Monet-tinted switches/sliders, and an inline keyboard test field.
  */
 public final class ColorOs17SettingsActivity extends Activity {
     private static final int[] CUSTOM_SWATCHES = {
-            0xFFFF2E93, // Xiaohongshu Rose Pink
+            0xFFFF2E93, // Rose Pink
             0xFF0080FF, // ColorOS Blue
             0xFF8B5CF6, // Electric Violet
-            0xFF00C27A, // ColorOS Emerald
+            0xFF00C27A, // Emerald
             0xFFFF9800, // Warm Amber
             0xFFFF453A  // Crimson Coral
     };
@@ -99,7 +93,7 @@ public final class ColorOs17SettingsActivity extends Activity {
         topBar.setOrientation(LinearLayout.HORIZONTAL);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
 
-        // Floating circular glass Back button calibrated 1:1 to OPPO CPH2797 ColorOS 17 (17-18-20)
+        // Floating circular glass back button
         FrameLayout backBtn = new FrameLayout(this);
         CouiGlassKeyDrawable backGlass = new CouiGlassKeyDrawable(
                 null, CouiGlassKeyDrawable.ROLE_CIRCLE_PILL, density, null, null, false);
@@ -139,7 +133,7 @@ public final class ColorOs17SettingsActivity extends Activity {
         resetBtn.setGravity(Gravity.CENTER);
         resetBtn.setMinWidth(dp(82));
         resetBtn.setPadding(dp(20), 0, dp(20), 0);
-        // Full-capsule ColorOS 17 pill (matches 42dp Back circle height & native Cancel pill radius!)
+        // Full-capsule glass pill matching the 42dp back button height
         CouiGlassKeyDrawable resetGlass = new CouiGlassKeyDrawable(
                 null, CouiGlassKeyDrawable.ROLE_CHIP, density, null, null, false);
         resetGlass.updateStyle(
@@ -189,7 +183,7 @@ public final class ColorOs17SettingsActivity extends Activity {
     private void populateSections(ColorOs17Prefs.Config cfg) {
         contentColumn.removeAllViews();
 
-        // Compact inline test box (summons the real live Gboard cleanly without a fake preview widget)
+        // Inline text field for testing live keyboard changes
         EditText testInput = new EditText(this);
         testInput.setHint("Tap here to test your live keyboard...");
         testInput.setHintTextColor(uiDark ? 0x66FFFFFF : 0x66000000);
@@ -259,11 +253,11 @@ public final class ColorOs17SettingsActivity extends Activity {
         addSliderRow(glassCard, "Backdrop blur radius", 0, 96, cfg.blurRadiusPx, "px",
                 val -> saveInt(ColorOs17Prefs.KEY_BLUR_RADIUS, val, false));
         addDivider(glassCard);
-        int panelOpDisplay = cfg.panelOpacity < 0 ? (uiDark ? 62 : 78) : cfg.panelOpacity;
+        int panelOpDisplay = cfg.panelOpacity < 0 ? (uiDark ? 66 : 78) : cfg.panelOpacity;
         addSliderRow(glassCard, "Panel opacity", 15, 95, panelOpDisplay, "%",
                 val -> saveInt(ColorOs17Prefs.KEY_PANEL_OPACITY, val, false));
         addDivider(glassCard);
-        int keyOpDisplay = cfg.keyOpacity < 0 ? (uiDark ? 17 : 89) : cfg.keyOpacity;
+        int keyOpDisplay = cfg.keyOpacity < 0 ? (uiDark ? 14 : 89) : cfg.keyOpacity;
         addSliderRow(glassCard, "Keycap glass opacity", 8, 95, keyOpDisplay, "%",
                 val -> saveInt(ColorOs17Prefs.KEY_KEY_OPACITY, val, false));
         addDivider(glassCard);
@@ -396,7 +390,7 @@ public final class ColorOs17SettingsActivity extends Activity {
     private LinearLayout addGroupCard() {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        // Authentic OPPO CPH2797 ColorOS 17 rounded group card (26dp radius, zero border)
+        // Borderless rounded group card
         card.setBackground(makeSquircle(uiDark ? 0xFF1A1A1A : 0xFFFFFFFF, dp(26)));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -555,7 +549,7 @@ public final class ColorOs17SettingsActivity extends Activity {
         sb.setSplitTrack(false);
         sb.setPadding(dp(11), dp(4), dp(11), dp(4));
 
-        // Authentic ColorOS 17 rounded 6dp capsule track + smooth 22dp circular white thumb
+        // Rounded 6dp capsule track and 22dp circular thumb
         GradientDrawable trackBg = new GradientDrawable();
         trackBg.setShape(GradientDrawable.RECTANGLE);
         trackBg.setCornerRadius(dp(6));
@@ -717,8 +711,7 @@ public final class ColorOs17SettingsActivity extends Activity {
     }
 
     /**
-     * Authentic ColorOS 17 pill Switch matching OPPO CPH2797 Clock/System Settings:
-     * 48x28dp capsule track, Monet accent fill when ON, crisp 22dp white thumb with smooth slide.
+     * Pill switch control (48x28dp capsule track with animated 22dp circular thumb).
      */
     private static final class CouiSwitchView extends View {
         private final Paint trackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);

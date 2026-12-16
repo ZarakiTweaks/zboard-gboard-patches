@@ -6,8 +6,8 @@ import android.os.Build;
 import java.io.File;
 
 /**
- * Loads ColorOS 17's native One Sans / OPlus Sans system variable font directly from /system/fonts/
- * (zero APK bloat, 100% authentic ColorOS 17 typography) with graceful fallback on non-OPPO devices.
+ * Loads the ColorOS system variable font (One Sans / OPlus Sans) from /system/fonts/,
+ * with graceful fallback to system sans-serif on non-OPPO devices.
  */
 public final class CouiTypefaceLoader {
     private static final String[] PREFERRED_FONTS = {

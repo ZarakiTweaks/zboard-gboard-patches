@@ -33,7 +33,7 @@ private const val POPUP_RUNTIME =
 @Suppress("unused")
 val colorOs17UiPatch = patch(
     name = "ColorOS 17 UI & Glass",
-    description = "Transforms Gboard with ColorOS 17 frosted glass backdrop blur, luminous top/bottom contour glow, dynamic wallpaper Monet Enter accent, 120fps spring key press & fingertip spotlight animations, frosted glass key popups, optional O-Haptics, and a live customization screen. Works standalone or stacked alongside jasonwu1994/Gboard-patches.",
+    description = "Transforms Gboard with ColorOS 17 frosted glass backdrop blur, luminous top/bottom contour glow, dynamic wallpaper Monet Enter accent, 120fps spring key press & neighbor glow animations, minimal monochrome key popups, ColorOS icons & typography, full sub-panel glass theming, optional O-Haptics, and a live customization screen. Works standalone or stacked alongside jasonwu1994/Gboard-patches.",
     default = true,
 ) {
     compatibleWith(Constants.COMPATIBILITY_GBOARD)
@@ -108,7 +108,7 @@ val colorOs17UiPatch = patch(
             hookBeforeSuper = false,
         )
 
-        // 3. PopupView hooks (sculpted ColorOS teardrop single-key previews + frosted glass multi-choice strips)
+        // 3. PopupView hooks (minimal monochrome key preview popups and frosted multi-choice strips)
         for (popupClassName in listOf(BASIC_POPUP_VIEW_CLASS, SILK_RECT_POPUP_VIEW_CLASS, MATERIAL_RECT_POPUP_VIEW_CLASS)) {
             val popupView = mutableClassDefBy(popupClassName)
             hookOrAddOverride(

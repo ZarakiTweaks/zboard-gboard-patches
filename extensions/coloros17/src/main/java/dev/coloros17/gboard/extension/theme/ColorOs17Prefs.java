@@ -54,7 +54,6 @@ public final class ColorOs17Prefs {
     public static final String KEY_ENTER_ACCENT_MODE = "enter_accent_mode";
     public static final String KEY_ENTER_CUSTOM_COLOR = "enter_custom_color";
     public static final String KEY_ENTER_MONET_BOOST = "enter_monet_boost";
-    public static final String KEY_ENTER_CAUSTIC_GLOW = "enter_caustic_glow";
     public static final String KEY_SPRING_PRESS = "spring_press_enabled";
     public static final String KEY_SPRING_STRENGTH = "spring_strength";
     public static final String KEY_SPOTLIGHT = "spotlight_enabled";
@@ -192,7 +191,6 @@ public final class ColorOs17Prefs {
                 DEFAULT_CUSTOM_ENTER_COLOR,
                 true,
                 true,
-                true,
                 SPRING_NORMAL,
                 true,
                 true,
@@ -226,7 +224,6 @@ public final class ColorOs17Prefs {
         public final int enterAccentMode;
         public final int enterCustomColor;
         public final boolean enterMonetBoost;
-        public final boolean enterCausticGlow;
         public final boolean springPressEnabled;
         public final int springStrength;
         public final boolean spotlightEnabled;
@@ -261,7 +258,6 @@ public final class ColorOs17Prefs {
                 int enterAccentMode,
                 int enterCustomColor,
                 boolean enterMonetBoost,
-                boolean enterCausticGlow,
                 boolean springPressEnabled,
                 int springStrength,
                 boolean spotlightEnabled,
@@ -294,7 +290,6 @@ public final class ColorOs17Prefs {
             this.enterAccentMode = enterAccentMode;
             this.enterCustomColor = enterCustomColor;
             this.enterMonetBoost = enterMonetBoost;
-            this.enterCausticGlow = enterCausticGlow;
             this.springPressEnabled = springPressEnabled;
             this.springStrength = springStrength;
             this.spotlightEnabled = spotlightEnabled;
@@ -338,7 +333,6 @@ public final class ColorOs17Prefs {
                     clamp(sp.getInt(KEY_ENTER_ACCENT_MODE, ACCENT_MONET), ACCENT_MONET, ACCENT_MATCH_KEYS),
                     sp.getInt(KEY_ENTER_CUSTOM_COLOR, DEFAULT_CUSTOM_ENTER_COLOR) | 0xFF000000,
                     sp.getBoolean(KEY_ENTER_MONET_BOOST, true),
-                    false,
                     sp.getBoolean(KEY_SPRING_PRESS, true),
                     clamp(sp.getInt(KEY_SPRING_STRENGTH, SPRING_NORMAL), SPRING_SUBTLE, SPRING_BOUNCY),
                     sp.getBoolean(KEY_SPOTLIGHT, true),

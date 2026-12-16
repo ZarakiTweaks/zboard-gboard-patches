@@ -1,6 +1,5 @@
 package dev.coloros17.gboard.extension.drawable;
 
-import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
@@ -17,9 +16,8 @@ import dev.coloros17.gboard.extension.shader.CouiContourShaderEngine;
 import dev.coloros17.gboard.extension.shader.CouiSpotlightShader;
 
 /**
- * ColorOS 17 Dynamic Wallpaper (Monet) Enter / Search / Action Button Drawable.
- * Renders vibrant HCT-enhanced accent fill + delicate glass sheen + top luminous contour rim
- * + optional soft caustic outer glow halo (matching XiaoBu / Xiaohongshu pink Enter & ColorOS FAB).
+ * Dynamic accent Enter / Search / Action button drawable with a ColorOS 17 contour rim
+ * and interactive press/neighbor-glow feedback.
  */
 public final class CouiActionKeyDrawable extends Drawable {
     private final Drawable original;
@@ -28,7 +26,6 @@ public final class CouiActionKeyDrawable extends Drawable {
     private final Rect padding = new Rect();
     private final boolean hasPadding;
     private final Paint bitmapPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-    private final Paint causticPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pressWashPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint neighborRimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
@@ -36,7 +33,6 @@ public final class CouiActionKeyDrawable extends Drawable {
     private float cornerRadiusPx;
     private float lineAlpha;
     private boolean dark;
-    private boolean causticGlowEnabled;
     private int configVersion;
 
     private boolean isPressed;
@@ -76,13 +72,11 @@ public final class CouiActionKeyDrawable extends Drawable {
             float cornerRadiusPx,
             float lineAlpha,
             boolean dark,
-            boolean causticGlowEnabled,
             int configVersion) {
         if (this.accentColor == accentColor
                 && Math.abs(this.cornerRadiusPx - cornerRadiusPx) < 0.25f
                 && Math.abs(this.lineAlpha - lineAlpha) < 0.005f
                 && this.dark == dark
-                && this.causticGlowEnabled == causticGlowEnabled
                 && this.configVersion == configVersion) {
             return;
         }
@@ -90,7 +84,6 @@ public final class CouiActionKeyDrawable extends Drawable {
         this.cornerRadiusPx = cornerRadiusPx;
         this.lineAlpha = lineAlpha;
         this.dark = dark;
-        this.causticGlowEnabled = causticGlowEnabled;
         this.configVersion = configVersion;
         clipW = -1;
         invalidateSelf();

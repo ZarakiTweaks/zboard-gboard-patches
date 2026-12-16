@@ -7,7 +7,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
 
-import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -20,11 +19,10 @@ import dev.coloros17.gboard.extension.runtime.ColorOs17KeyboardRuntime;
 import dev.coloros17.gboard.extension.theme.ColorOs17Prefs;
 
 /**
- * Single-Choreographer 120fps Damped Harmonic Spring & Neighbor Proximity Light Engine.
- * - Bulletproof stuck-key protection: never drops a pressed key until it settles at 1.0x / 0.0 glow,
- *   checks View.isPressed() on every frame, and force-releases all keys on InputView ACTION_UP/CANCEL.
- * - Neighbor Key Proximity Glow: pressing any key casts a directional optical rim & ambient glow onto
- *   nearby keys within ~155 dp, blooming and decaying smoothly at 120 fps.
+ * Single-Choreographer damped harmonic spring, fingertip spotlight, and neighbor proximity glow engine.
+ *
+ * <p>Checks {@link View#isPressed()} each frame and force-releases active keys on {@code ACTION_UP} /
+ * {@code ACTION_CANCEL} so keys never remain visually stuck during fast typing or panel switches.
  */
 public final class DampedSpringEngine implements Choreographer.FrameCallback {
     private static final DampedSpringEngine INSTANCE = new DampedSpringEngine();
@@ -64,16 +62,9 @@ public final class DampedSpringEngine implements Choreographer.FrameCallback {
         if (activeKeys.isEmpty()) return;
         boolean anyChanged = false;
         for (Map.Entry<View, KeyAnimState> entry : activeKeys.entrySet()) {
-            View v = entry.getKey();
             KeyAnimState st = entry.getValue();
             if (st.pressed || st.scaleTarget < 0.999f || st.spotTarget > 0.001f || st.neighborTarget > 0.001f) {
                 beginRelease(st, lastSpringStrength);
-                anyChanged = true;
-            }
-            if (v != null && st.neighborTarget > 0.001f) {
-                st.neighborTarget = 0f;
-                st.neighborResponse = 0.34f;
-                st.neighborActive = true;
                 anyChanged = true;
             }
         }
@@ -135,7 +126,7 @@ public final class DampedSpringEngine implements Choreographer.FrameCallback {
                 clearDrawables(keyView);
                 return;
             }
-            state = new KeyAnimState(keyView);
+            state = new KeyAnimState();
             activeKeys.put(keyView, state);
         }
 
@@ -260,7 +251,7 @@ public final class DampedSpringEngine implements Choreographer.FrameCallback {
 
             KeyAnimState nst = activeKeys.get(neighbor);
             if (nst == null) {
-                nst = new KeyAnimState(neighbor);
+                nst = new KeyAnimState();
                 activeKeys.put(neighbor, nst);
             }
             nst.neighborLightX = lightScreenX - locScratch[0];
@@ -611,7 +602,6 @@ public final class DampedSpringEngine implements Choreographer.FrameCallback {
     }
 
     private static final class KeyAnimState {
-        final WeakReference<View> view;
         boolean pressed;
         long pressStartMs;
 
@@ -638,9 +628,5 @@ public final class DampedSpringEngine implements Choreographer.FrameCallback {
         float neighborLightY;
         float neighborRadiusPx;
         boolean neighborActive;
-
-        KeyAnimState(View view) {
-            this.view = new WeakReference<>(view);
-        }
     }
 }
