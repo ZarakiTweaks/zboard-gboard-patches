@@ -66,6 +66,8 @@ public final class ColorOs17KeyboardRuntime {
     private static final int KIND_HIDE_DECOR = 256;
     private static final int KIND_SOFTEN_VOICE_RING = 512;
     private static final int KIND_MENU_PILL = 1024;
+    private static final int KIND_SELECTABLE_CIRCLE = 2048;
+    private static final int KIND_EXPRESSION_TAB = 4096;
 
     private static final WeakHashMap<View, SessionState> SESSIONS = new WeakHashMap<>();
     private static final WeakHashMap<View, ViewTreeObserver.OnGlobalLayoutListener> PANEL_HOOKS = new WeakHashMap<>();
@@ -534,6 +536,11 @@ public final class ColorOs17KeyboardRuntime {
      */
     private static void collectOverlayPanels(View view, View skipSubtree, SessionState state) {
         if (view == null || view == skipSubtree || view.getVisibility() != View.VISIBLE) return;
+        Object rawTag = view.getTag();
+        if (rawTag instanceof String tag && hasToken(tag, ".side-frame-button")) {
+            state.targets.add(new TaggedTarget(view, tag, KIND_CIRCLE_PILL));
+            return;
+        }
         String clsName = view.getClass().getName();
         if (clsName.endsWith(".AccessPointsPanelV2")
                 || clsName.endsWith(".AccessPointsPanelViewPager")
@@ -595,7 +602,8 @@ public final class ColorOs17KeyboardRuntime {
                     return;
                 }
                 boolean isKeyContainer = (kind & (KIND_LETTER_KEY | KIND_MODIFIER_KEY | KIND_SPACE_KEY
-                        | KIND_ACTION_KEY | KIND_CIRCLE_PILL | KIND_CHIP)) != 0;
+                        | KIND_ACTION_KEY | KIND_CIRCLE_PILL | KIND_CHIP
+                        | KIND_SELECTABLE_CIRCLE | KIND_EXPRESSION_TAB)) != 0;
                 if (isKeyContainer && hasKeyDescendant(state.targets, startIndex)) {
                     if (view.getBackground() != null) {
                         state.wrapperClearTargets.add(new WeakReference<>(view));
@@ -607,7 +615,8 @@ public final class ColorOs17KeyboardRuntime {
                     return;
                 }
                 boolean isNonActionKey = (kind & (KIND_LETTER_KEY | KIND_MODIFIER_KEY | KIND_SPACE_KEY
-                        | KIND_CIRCLE_PILL | KIND_CHIP)) != 0;
+                        | KIND_CIRCLE_PILL | KIND_CHIP
+                        | KIND_SELECTABLE_CIRCLE | KIND_EXPRESSION_TAB)) != 0;
                 if (isNonActionKey && isSoftKeyWrapper(view) && view.getBackground() == null) {
                     return;
                 }
@@ -656,7 +665,8 @@ public final class ColorOs17KeyboardRuntime {
 
     private static boolean hasKeyDescendant(List<TaggedTarget> list, int fromIndex) {
         int mask = KIND_LETTER_KEY | KIND_MODIFIER_KEY | KIND_SPACE_KEY
-                | KIND_ACTION_KEY | KIND_CIRCLE_PILL | KIND_CHIP;
+                | KIND_ACTION_KEY | KIND_CIRCLE_PILL | KIND_CHIP
+                | KIND_SELECTABLE_CIRCLE | KIND_EXPRESSION_TAB;
         for (int i = fromIndex, n = list.size(); i < n; i++) {
             if ((list.get(i).kind & mask) != 0) return true;
         }
@@ -671,7 +681,9 @@ public final class ColorOs17KeyboardRuntime {
         // horizontal seams in Translate/Rambler & stray grey circles behind Rambler's right mic!)
         if (tag.contains(".divider.horizontal")
                 || tag.equals(".background-icon.for-mic-protection")
-                || tag.startsWith(".background-icon.for-mic-protection.")) {
+                || tag.startsWith(".background-icon.for-mic-protection.")
+                || tag.equals(".background.text-editing-separator")
+                || tag.startsWith(".background.text-editing-separator.")) {
             return KIND_HIDE_DECOR;
         }
 
@@ -713,8 +725,27 @@ public final class ColorOs17KeyboardRuntime {
                 || tag.equals(".nav_back_key")
                 || tag.startsWith(".nav_back_key.")
                 || tag.equals(".writing-tools-back-button")
-                || tag.startsWith(".writing-tools-back-button.")) {
+                || tag.startsWith(".writing-tools-back-button.")
+                || hasToken(tag, ".side-frame-button")) {
             return KIND_CIRCLE_PILL;
+        }
+
+        // Emoji / expression header category circles (only show frosted circle when selected!)
+        if (tag.equals(".icon.for-category-key")
+                || tag.startsWith(".icon.for-category-key.")
+                || tag.equals(".expression-category-item-tablet")
+                || tag.startsWith(".expression-category-item-tablet.")
+                || tag.equals(".expression-category-item-cn")
+                || tag.startsWith(".expression-category-item-cn.")) {
+            return KIND_SELECTABLE_CIRCLE;
+        }
+
+        // Expression bottom footer tabs (Emoji, GIF, Sticker, Emoticon, Star) & Backspace button
+        if (tag.equals(".scrollable-expression-tab")
+                || tag.startsWith(".scrollable-expression-tab.")
+                || tag.equals(".expression-navigation-del-button")
+                || tag.startsWith(".expression-navigation-del-button.")) {
+            return KIND_EXPRESSION_TAB;
         }
 
         // Spacebar
@@ -739,14 +770,20 @@ public final class ColorOs17KeyboardRuntime {
             return KIND_LETTER_KEY;
         }
 
-        // Suggestion chips, Undo pill, Translate language pills & clipboard cards
+        // Suggestion chips, Undo pill, Translate language pills, clipboard cards & Text Editing tiles
         if (hasToken(tag, ".bg-chip-item-suggestion")
                 || hasToken(tag, ".bg-chip-item-suggestion-widget")
                 || hasToken(tag, ".keyboard-clipboard-item")
                 || tag.equals(".expression-search-box")
                 || tag.startsWith(".expression-search-box.")
                 || tag.startsWith(".translate.language.bg")
-                || tag.startsWith(".translate.language.panel.bg")) {
+                || tag.startsWith(".translate.language.panel.bg")
+                || tag.equals(".keyboard-textediting-btn-bg")
+                || tag.startsWith(".keyboard-textediting-btn-bg.")
+                || tag.equals(".keyboard-textediting-function-btn-bg")
+                || tag.startsWith(".keyboard-textediting-function-btn-bg.")
+                || tag.equals(".background.text-editing-selected-key")
+                || tag.startsWith(".background.text-editing-selected-key.")) {
             return KIND_CHIP;
         }
 
@@ -928,15 +965,63 @@ public final class ColorOs17KeyboardRuntime {
                 }
 
                 case KIND_CHIP: {
+                    boolean isTextEdit = t.tag.startsWith(".keyboard-textediting-")
+                            || t.tag.startsWith(".background.text-editing-");
+                    boolean isTextEditFn = t.tag.startsWith(".keyboard-textediting-function-btn-bg")
+                            || t.tag.startsWith(".background.text-editing-selected-key");
                     float chipRadius = (t.tag.startsWith(".translate.language."))
                             ? 999f
-                            : Math.max(keyRadiusPx, 16f * density);
+                            : (isTextEdit ? keyRadiusPx : Math.max(keyRadiusPx, 16f * density));
+                    int chipFill = isTextEdit
+                            ? (isTextEditFn ? palette.modifierKeyFill : palette.letterKeyFill)
+                            : palette.chipFill;
                     applyGlassKey(v, CouiGlassKeyDrawable.ROLE_CHIP,
-                            palette.chipFill, palette.modifierActivatedFill,
+                            chipFill, palette.modifierActivatedFill,
                             chipRadius,
-                            keyLine * 0.9f, keyGlow * 0.85f, false, palette, density, state);
+                            isTextEdit ? keyLine : keyLine * 0.9f,
+                            isTextEdit ? keyGlow : keyGlow * 0.85f,
+                            false, palette, density, state);
                     styleKeyContent(v, false, forceTextColors, lettersUppercase, cfg, keyTypeface,
                             palette.primaryText, palette.secondaryText, density, state);
+                    break;
+                }
+
+                case KIND_SELECTABLE_CIRCLE: {
+                    View pillTarget = resolveCirclePillTarget(v, t.tag, density);
+                    if (isAlreadyClaimedPillChain(pillTarget, claimedPillHosts)) {
+                        if (v != pillTarget) {
+                            clearAllBackgroundAndForeground(v, state);
+                        }
+                        break;
+                    }
+                    claimedPillHosts.put(pillTarget, Boolean.TRUE);
+                    clearToolbarNestedDrawables(pillTarget, t.tag, state);
+                    applyGlassKey(pillTarget, CouiGlassKeyDrawable.ROLE_CIRCLE_PILL,
+                            Color.TRANSPARENT, palette.modifierActivatedFill,
+                            999f, circleLine, circleGlow, false, palette, density, state);
+                    boolean active = pillTarget.isSelected() || pillTarget.isActivated()
+                            || v.isSelected() || v.isActivated()
+                            || (pillTarget.getParent() instanceof View p && (p.isSelected() || p.isActivated()));
+                    if (pillTarget.getBackground() instanceof CouiGlassKeyDrawable glass) {
+                        glass.setState(pillTarget.getDrawableState());
+                        if (active) {
+                            glass.setForceActivated(true);
+                        }
+                    }
+                    tintSelectableTabContent(pillTarget, palette.primaryText, palette.secondaryText, state);
+                    break;
+                }
+
+                case KIND_EXPRESSION_TAB: {
+                    clearRedundantForeground(v, state);
+                    float tabRadius = Math.max(keyRadiusPx, 14f * density);
+                    applyGlassKey(v, CouiGlassKeyDrawable.ROLE_CHIP,
+                            palette.modifierKeyFill, palette.modifierActivatedFill,
+                            tabRadius, keyLine * 0.95f, keyGlow * 0.90f, false, palette, density, state);
+                    tintSelectableTabContent(v, palette.primaryText, palette.secondaryText, state);
+                    if (cfg.oppoIconsEnabled) {
+                        applyOppoIconsInScope(v, iconColor, true, false, lettersUppercase, density, state);
+                    }
                     break;
                 }
 
@@ -1618,7 +1703,8 @@ public final class ColorOs17KeyboardRuntime {
             }
             return iconOrPill;
         }
-        if (!tag.startsWith(".icon.for-access-point-icon")) {
+        if (!tag.startsWith(".icon.for-access-point-icon")
+                && !tag.startsWith(".icon.for-category-key")) {
             return iconOrPill;
         }
         int minSlot = Math.round(34f * density);
@@ -1651,6 +1737,37 @@ public final class ColorOs17KeyboardRuntime {
             if (group.getChildAt(i).getVisibility() == View.VISIBLE) visible++;
         }
         return visible;
+    }
+
+    private static void tintSelectableTabContent(View root, int activeColor, int inactiveColor, SessionState state) {
+        ColorStateList csl = new ColorStateList(
+                new int[][]{
+                        new int[]{android.R.attr.state_selected},
+                        new int[]{android.R.attr.state_activated},
+                        new int[]{}
+                },
+                new int[]{activeColor, activeColor, inactiveColor}
+        );
+        applySelectableTintRecursive(root, csl, state);
+    }
+
+    private static void applySelectableTintRecursive(View v, ColorStateList csl, SessionState state) {
+        if (v instanceof ImageView iv) {
+            if (!state.originalImageTints.containsKey(iv)) {
+                state.originalImageTints.put(iv, iv.getImageTintList());
+            }
+            iv.setImageTintList(csl);
+        } else if (v instanceof TextView tv) {
+            if (!state.originalTextColors.containsKey(tv)) {
+                state.originalTextColors.put(tv, tv.getTextColors());
+            }
+            tv.setTextColor(csl);
+        }
+        if (v instanceof ViewGroup vg) {
+            for (int i = 0, c = vg.getChildCount(); i < c; i++) {
+                applySelectableTintRecursive(vg.getChildAt(i), csl, state);
+            }
+        }
     }
 
     private static void styleKeyContent(

@@ -207,6 +207,13 @@ public final class CouiGlassKeyDrawable extends Drawable {
         return true;
     }
 
+    public void setForceActivated(boolean forceActivated) {
+        if (this.isActivated != forceActivated) {
+            this.isActivated = forceActivated;
+            invalidateSelf();
+        }
+    }
+
     @Override
     protected boolean onStateChange(int[] state) {
         boolean pressed = false;
@@ -214,7 +221,9 @@ public final class CouiGlassKeyDrawable extends Drawable {
         if (state != null) {
             for (int s : state) {
                 if (s == android.R.attr.state_pressed) pressed = true;
-                else if (s == android.R.attr.state_activated || s == android.R.attr.state_selected) {
+                else if (s == android.R.attr.state_activated
+                        || s == android.R.attr.state_selected
+                        || s == android.R.attr.state_checked) {
                     activated = true;
                 }
             }
@@ -266,6 +275,15 @@ public final class CouiGlassKeyDrawable extends Drawable {
                 ? Math.min(w, h) * 0.5f
                 : cornerRadiusPx;
         int baseFill = (isActivated && activatedFillArgb != 0) ? activatedFillArgb : fillArgb;
+        if (baseFill == Color.TRANSPARENT && !isPressed && spotlightProgress <= 0.005f) {
+            return;
+        }
+        float drawLineAlpha = (isActivated && activatedFillArgb != 0)
+                ? Math.min(1f, lineAlpha * 1.25f)
+                : lineAlpha;
+        float drawGlowAlpha = (isActivated && activatedFillArgb != 0)
+                ? Math.min(1f, innerGlowAlpha * 1.20f)
+                : innerGlowAlpha;
 
         int saved = canvas.save();
         canvas.translate(left, top);
@@ -283,7 +301,7 @@ public final class CouiGlassKeyDrawable extends Drawable {
 
             CouiContourShaderEngine.drawHardwareOrCached(
                     canvas, bitmapPaint, w, h, effRadius, effRadius, density, style, baseFill,
-                    lineAlpha, innerGlowAlpha, dark, shadowColor);
+                    drawLineAlpha, drawGlowAlpha, dark, shadowColor);
 
             // Neighbor proximity illumination: adjacent keys catch soft optical glow & bright rim
             // on the side facing the pressed key!
