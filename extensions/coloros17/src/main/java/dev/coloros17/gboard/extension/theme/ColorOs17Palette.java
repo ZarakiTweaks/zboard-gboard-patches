@@ -122,7 +122,10 @@ public final class ColorOs17Palette {
         float contourScale = cfg.contourScale();
 
         int enterAccent = resolveEnterAccent(context, cfg, dark);
-        int enterFg = HctColorUtil.contrastForeground(enterAccent);
+        boolean enterMatchesKeys = cfg.enterAccentMode == ColorOs17Prefs.ACCENT_MATCH_KEYS;
+        int enterFg = enterMatchesKeys
+                ? (dark ? 0xF2FFFFFF : 0xE6000000)
+                : HctColorUtil.contrastForeground(enterAccent);
 
         if (dark) {
             // Calibrated directly against OPPO CPH2797 ColorOS 17 Calculator (16:54) & Breeno on Black:
@@ -139,7 +142,7 @@ public final class ColorOs17Palette {
             int panelFill = Color.argb(panelAlpha, 0x0F, 0x0F, 0x12);
             int letterFill = solid ? 0xFF28282C : Color.argb(letterAlpha, 0xF5, 0xF6, 0xFA);
             int modFill = solid ? 0xFF222226 : Color.argb(modAlpha, 0xF0, 0xF2, 0xF8);
-            int modActiveFill = solid ? 0xFF3E3E46 : Color.argb(Math.min(132, letterAlpha + 48), 0xFF, 0xFF, 0xFF);
+            int modActiveFill = solid ? 0xFF34343A : Color.argb(Math.min(68, letterAlpha + 14), 0xF5, 0xF6, 0xFA);
             int spaceFill = solid ? 0xFF27272B : Color.argb(spaceAlpha, 0xF5, 0xF6, 0xFA);
             int pillFill = solid ? 0xFF232327 : Color.argb(pillAlpha, 0xF5, 0xF6, 0xFA);
             int chipFill = solid ? 0xFF232327 : Color.argb(Math.max(22, Math.round(letterAlpha * 0.82f)), 0xF5, 0xF6, 0xFA);
@@ -160,13 +163,13 @@ public final class ColorOs17Palette {
                     enterFg,
                     0xF2FFFFFF,
                     0x9EFFFFFF,
-                    (solid ? 0.12f : 0.25f) * contourScale,
-                    (solid ? 0.03f : 0.08f) * contourScale,
-                    (solid ? 0.10f : 0.17f) * contourScale,
-                    (solid ? 0.04f : 0.11f) * contourScale,
-                    (solid ? 0.12f : 0.19f) * contourScale,
-                    (solid ? 0.05f : 0.13f) * contourScale,
-                    (solid ? 0.14f : 0.28f) * contourScale,
+                    (solid ? 0.09f : 0.16f) * contourScale,
+                    (solid ? 0.02f : 0.045f) * contourScale,
+                    (solid ? 0.075f : 0.115f) * contourScale,
+                    (solid ? 0.025f : 0.055f) * contourScale,
+                    (solid ? 0.085f : 0.115f) * contourScale,
+                    (solid ? 0.03f : 0.055f) * contourScale,
+                    (solid ? 0.11f : 0.20f) * contourScale,
                     0x2A000000,
                     cfg.version
             );

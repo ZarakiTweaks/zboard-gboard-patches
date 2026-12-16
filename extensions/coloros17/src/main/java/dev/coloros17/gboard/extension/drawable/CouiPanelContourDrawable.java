@@ -61,24 +61,17 @@ public final class CouiPanelContourDrawable extends Drawable {
         int totalH = b.height();
         if (w <= 4 || totalH <= 4) return;
 
-        // Only rasterize the top strip where top rounded corners and inward top glow live!
-        int stripH = Math.min(totalH, Math.max(Math.round(topRadiusPx * 1.85f), Math.round(density * 52f)));
-        Bitmap cached = CouiContourShaderEngine.getOrRenderCachedSurface(
-                w, stripH, topRadiusPx, 0f, density,
-                CouiContourShaderEngine.STYLE_PANEL_TOP,
-                Color.TRANSPARENT, lineAlpha, innerGlowAlpha, dark, 0);
+        // Only rasterize the top strip where top rounded corners and inward top glow live.
+        // Generous strip height ensures the top glow fades cleanly to 0.000 well before the bottom!
+        int stripH = Math.min(totalH, Math.max(Math.round(topRadiusPx * 2.2f), Math.round(density * 60f)));
 
         int saved = canvas.save();
         canvas.translate(b.left, b.top);
         try {
-            if (cached != null) {
-                canvas.drawBitmap(cached, 0f, 0f, paint);
-            } else {
-                CouiContourShaderEngine.drawSurfaceToCanvas(
-                        canvas, w, stripH, topRadiusPx, 0f, density,
-                        CouiContourShaderEngine.STYLE_PANEL_TOP,
-                        Color.TRANSPARENT, lineAlpha, innerGlowAlpha, dark, 0);
-            }
+            CouiContourShaderEngine.drawHardwareOrCached(
+                    canvas, paint, w, stripH, topRadiusPx, 0f, density,
+                    CouiContourShaderEngine.STYLE_PANEL_TOP,
+                    Color.TRANSPARENT, lineAlpha, innerGlowAlpha, dark, 0);
         } catch (Throwable ignored) {
             // Never escape overlay draw
         } finally {

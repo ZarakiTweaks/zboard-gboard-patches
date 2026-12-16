@@ -16,6 +16,10 @@ private const val SOFT_KEY_VIEW_CLASS =
     "Lcom/google/android/libraries/inputmethod/widgets/SoftKeyView;"
 private const val BASIC_POPUP_VIEW_CLASS =
     "Lcom/google/android/libraries/inputmethod/popup/BasicPopupView;"
+private const val SILK_RECT_POPUP_VIEW_CLASS =
+    "Lcom/google/android/libraries/inputmethod/popup/SilkRectangularPopupView;"
+private const val MATERIAL_RECT_POPUP_VIEW_CLASS =
+    "Lcom/google/android/libraries/inputmethod/popup/MaterialRectangularPopupView;"
 
 private const val KEYBOARD_RUNTIME =
     "Ldev/coloros17/gboard/extension/runtime/ColorOs17KeyboardRuntime;"
@@ -102,28 +106,30 @@ val colorOs17UiPatch = patch(
             hookBeforeSuper = false,
         )
 
-        // 3. BasicPopupView hooks (frosted glass preview bubbles + spring pop-in; never touches BasicPopupView.b)
-        val popupView = mutableClassDefBy(BASIC_POPUP_VIEW_CLASS)
-        hookOrAddOverride(
-            targetClass = popupView,
-            methodName = "onAttachedToWindow",
-            parameterTypes = emptyList(),
-            accessFlags = AccessFlags.PROTECTED.value,
-            registerCount = 1,
-            superCall = { superType -> "invoke-super {p0}, $superType->onAttachedToWindow()V" },
-            hookInvocation = "invoke-static {p0}, $POPUP_RUNTIME->onPopupAttached(Landroid/view/View;)V",
-            hookBeforeSuper = false,
-        )
-        hookOrAddOverride(
-            targetClass = popupView,
-            methodName = "onVisibilityChanged",
-            parameterTypes = listOf("Landroid/view/View;", "I"),
-            accessFlags = AccessFlags.PROTECTED.value,
-            registerCount = 3,
-            superCall = { superType -> "invoke-super {p0, p1, p2}, $superType->onVisibilityChanged(Landroid/view/View;I)V" },
-            hookInvocation = "invoke-static {p0, p2}, $POPUP_RUNTIME->onPopupVisibilityChanged(Landroid/view/View;I)V",
-            hookBeforeSuper = false,
-        )
+        // 3. PopupView hooks (sculpted ColorOS teardrop single-key previews + frosted glass multi-choice strips)
+        for (popupClassName in listOf(BASIC_POPUP_VIEW_CLASS, SILK_RECT_POPUP_VIEW_CLASS, MATERIAL_RECT_POPUP_VIEW_CLASS)) {
+            val popupView = mutableClassDefBy(popupClassName)
+            hookOrAddOverride(
+                targetClass = popupView,
+                methodName = "onAttachedToWindow",
+                parameterTypes = emptyList(),
+                accessFlags = AccessFlags.PROTECTED.value,
+                registerCount = 1,
+                superCall = { superType -> "invoke-super {p0}, $superType->onAttachedToWindow()V" },
+                hookInvocation = "invoke-static {p0}, $POPUP_RUNTIME->onPopupAttached(Landroid/view/View;)V",
+                hookBeforeSuper = false,
+            )
+            hookOrAddOverride(
+                targetClass = popupView,
+                methodName = "onVisibilityChanged",
+                parameterTypes = listOf("Landroid/view/View;", "I"),
+                accessFlags = AccessFlags.PROTECTED.value,
+                registerCount = 3,
+                superCall = { superType -> "invoke-super {p0, p1, p2}, $superType->onVisibilityChanged(Landroid/view/View;I)V" },
+                hookInvocation = "invoke-static {p0, p2}, $POPUP_RUNTIME->onPopupVisibilityChanged(Landroid/view/View;I)V",
+                hookBeforeSuper = false,
+            )
+        }
     }
 }
 

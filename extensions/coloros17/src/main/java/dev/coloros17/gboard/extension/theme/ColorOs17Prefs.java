@@ -30,6 +30,7 @@ public final class ColorOs17Prefs {
     public static final int ACCENT_EMERALD = 3;
     public static final int ACCENT_AMBER = 4;
     public static final int ACCENT_CUSTOM = 5;
+    public static final int ACCENT_MATCH_KEYS = 6;
 
     public static final int SPRING_SUBTLE = 0;
     public static final int SPRING_NORMAL = 1;
@@ -37,7 +38,6 @@ public final class ColorOs17Prefs {
 
     public static final int POPUP_GLASS = 0;
     public static final int POPUP_STOCK = 1;
-    public static final int POPUP_OFF = 2;
 
     public static final String KEY_ENABLED = "enabled";
     public static final String KEY_VISUAL_TIER = "visual_tier";
@@ -69,6 +69,7 @@ public final class ColorOs17Prefs {
     public static final String KEY_SPACEBAR_WAVEFORM = "spacebar_waveform_enabled";
     public static final String KEY_OPPO_FONT = "oppo_font_enabled";
     public static final String KEY_RIGHT_ALIGN_TOOLBAR = "right_align_toolbar";
+    public static final String KEY_SIDE_PADDING_DP = "side_padding_dp";
 
     public static final int DEFAULT_BLUR_RADIUS = 56;
     public static final int DEFAULT_PANEL_OPACITY_AUTO = -1;
@@ -77,6 +78,7 @@ public final class ColorOs17Prefs {
     public static final int DEFAULT_KEY_CORNER_DP = 11;
     public static final int DEFAULT_CONTOUR_INTENSITY = 80;
     public static final int DEFAULT_CUSTOM_ENTER_COLOR = 0xFFFF2E93;
+    public static final int DEFAULT_SIDE_PADDING_DP = 6;
 
     private static final AtomicInteger VERSION = new AtomicInteger(1);
     private static volatile Config cachedConfig;
@@ -199,7 +201,8 @@ public final class ColorOs17Prefs {
                 true,
                 true,
                 true,
-                true
+                true,
+                DEFAULT_SIDE_PADDING_DP
         );
 
         public final int version;
@@ -232,6 +235,7 @@ public final class ColorOs17Prefs {
         public final boolean spacebarWaveformEnabled;
         public final boolean oppoFontEnabled;
         public final boolean rightAlignToolbar;
+        public final int sidePaddingDp;
 
         public Config(
                 int version,
@@ -263,7 +267,8 @@ public final class ColorOs17Prefs {
                 boolean oppoIconsEnabled,
                 boolean spacebarWaveformEnabled,
                 boolean oppoFontEnabled,
-                boolean rightAlignToolbar) {
+                boolean rightAlignToolbar,
+                int sidePaddingDp) {
             this.version = version;
             this.enabled = enabled;
             this.visualTier = visualTier;
@@ -294,14 +299,16 @@ public final class ColorOs17Prefs {
             this.spacebarWaveformEnabled = spacebarWaveformEnabled;
             this.oppoFontEnabled = oppoFontEnabled;
             this.rightAlignToolbar = rightAlignToolbar;
+            this.sidePaddingDp = sidePaddingDp;
         }
 
         public static Config from(SharedPreferences sp, int version) {
             int resolvedPopupMode;
             if (sp.contains(KEY_POPUP_MODE)) {
-                resolvedPopupMode = clamp(sp.getInt(KEY_POPUP_MODE, POPUP_GLASS), POPUP_GLASS, POPUP_OFF);
+                int raw = sp.getInt(KEY_POPUP_MODE, POPUP_GLASS);
+                resolvedPopupMode = raw == POPUP_STOCK ? POPUP_STOCK : POPUP_GLASS;
             } else {
-                resolvedPopupMode = sp.getBoolean(KEY_GLASS_POPUPS, true) ? POPUP_GLASS : POPUP_OFF;
+                resolvedPopupMode = sp.getBoolean(KEY_GLASS_POPUPS, true) ? POPUP_GLASS : POPUP_STOCK;
             }
             return new Config(
                     version,
@@ -317,7 +324,7 @@ public final class ColorOs17Prefs {
                     clamp(sp.getInt(KEY_CONTOUR_INTENSITY, DEFAULT_CONTOUR_INTENSITY), 0, 100),
                     sp.getBoolean(KEY_PANEL_TOP_GLOW, true),
                     sp.getBoolean(KEY_KEY_CONTOUR, true),
-                    clamp(sp.getInt(KEY_ENTER_ACCENT_MODE, ACCENT_MONET), ACCENT_MONET, ACCENT_CUSTOM),
+                    clamp(sp.getInt(KEY_ENTER_ACCENT_MODE, ACCENT_MONET), ACCENT_MONET, ACCENT_MATCH_KEYS),
                     sp.getInt(KEY_ENTER_CUSTOM_COLOR, DEFAULT_CUSTOM_ENTER_COLOR) | 0xFF000000,
                     sp.getBoolean(KEY_ENTER_MONET_BOOST, true),
                     sp.getBoolean(KEY_ENTER_CAUSTIC_GLOW, true),
@@ -333,7 +340,8 @@ public final class ColorOs17Prefs {
                     sp.getBoolean(KEY_OPPO_ICONS, true),
                     sp.getBoolean(KEY_SPACEBAR_WAVEFORM, true),
                     sp.getBoolean(KEY_OPPO_FONT, true),
-                    sp.getBoolean(KEY_RIGHT_ALIGN_TOOLBAR, true)
+                    sp.getBoolean(KEY_RIGHT_ALIGN_TOOLBAR, true),
+                    clamp(sp.getInt(KEY_SIDE_PADDING_DP, DEFAULT_SIDE_PADDING_DP), 0, 24)
             );
         }
 

@@ -14,21 +14,20 @@ import android.widget.TextView;
 import java.util.WeakHashMap;
 
 import dev.coloros17.gboard.extension.drawable.CouiGlassKeyDrawable;
+import dev.coloros17.gboard.extension.drawable.CouiKeyholePopupDrawable;
 import dev.coloros17.gboard.extension.theme.ColorOs17Palette;
 import dev.coloros17.gboard.extension.theme.ColorOs17Prefs;
 import dev.coloros17.gboard.extension.theme.CouiTypefaceLoader;
 
 /**
  * Bytecode hook entry points invoked from BasicPopupView (and subclasses MaterialPopupView,
- * SilkPopupView) with a per-popup PreDraw enforcer so recycled popups NEVER slip through:
- * - POPUP_GLASS: Deluxe ColorOS 17 floating frosted glass card with soft bevel contour, drop haze,
- *   OPPO Sans typography & buttery bottom-pivoted spring emergence.
+ * SilkPopupView) with a per-popup PreDraw guard:
+ * - POPUP_GLASS: Sculpted ColorOS 17 / XiaoBu teardrop keyhole popup for single-key tap previews,
+ *   and frosted glass rounded capsules for multi-choice long-press accent strips.
  * - POPUP_STOCK: Restores Gboard's native popup styling cleanly.
- * - POPUP_OFF:   100% reliably hides single-key tap preview bubbles on every frame (including
- *   recycled popups!) while still letting multi-choice long-press accent pickers appear cleanly!
  */
 public final class ColorOs17PopupRuntime {
-    private static final OvershootInterpolator POP_INTERPOLATOR = new OvershootInterpolator(1.22f);
+    private static final OvershootInterpolator POP_INTERPOLATOR = new OvershootInterpolator(1.18f);
     private static final WeakHashMap<View, ViewTreeObserver.OnPreDrawListener> PRE_DRAW_HOOKS = new WeakHashMap<>();
 
     private ColorOs17PopupRuntime() {
@@ -58,7 +57,6 @@ public final class ColorOs17PopupRuntime {
                     }
                 } catch (Throwable ignored) {
                 }
-                // Always return true so the IME window never drops frames!
                 return true;
             };
             vto.addOnPreDrawListener(listener);
@@ -67,10 +65,6 @@ public final class ColorOs17PopupRuntime {
         }
     }
 
-    /**
-     * Runs right before every draw of a visible BasicPopupView so Gboard reusing the same popup
-     * instance and resetting alpha=1.0f can NEVER leak a hidden tap popup or unstyled bubble!
-     */
     private static void enforcePreDrawState(View popupView) {
         Context context = popupView.getContext();
         if (!ColorOs17Prefs.isUserUnlocked(context)) return;
@@ -86,25 +80,18 @@ public final class ColorOs17PopupRuntime {
             return;
         }
 
-        if (cfg.popupMode == ColorOs17Prefs.POPUP_OFF && isSingleKeyPreviewPopup(popupView)) {
-            popupView.animate().cancel();
-            if (popupView.getAlpha() != 0f) popupView.setAlpha(0f);
-            if (popupView.getScaleX() != 0f) popupView.setScaleX(0f);
-            if (popupView.getScaleY() != 0f) popupView.setScaleY(0f);
-            return;
-        }
-
-        // Visible popup (POPUP_GLASS, or multi-choice long-press accent picker in POPUP_OFF)
         if (popupView.getScaleX() < 0.05f || popupView.getScaleY() < 0.05f) {
             popupView.setScaleX(1f);
             popupView.setScaleY(1f);
             popupView.setAlpha(1f);
         }
+        disableAncestorClipping(popupView);
         ColorOs17Palette palette = ColorOs17Palette.resolve(context, cfg);
         float density = context.getResources().getDisplayMetrics().density;
         float radiusPx = Math.max(cfg.keyCornerDp + 3f, 14f) * density;
         Typeface tf = cfg.oppoFontEnabled ? CouiTypefaceLoader.getKeyTypeface() : null;
-        stylePopupTree(popupView, palette, cfg, tf, density, radiusPx);
+        boolean singlePreview = isSingleKeyPreviewPopup(popupView);
+        stylePopupTree(popupView, singlePreview, palette, cfg, tf, density, radiusPx);
     }
 
     private static void applyPopupBehavior(View popupView, boolean animate) {
@@ -123,33 +110,16 @@ public final class ColorOs17PopupRuntime {
                 return;
             }
 
-            if (cfg.popupMode == ColorOs17Prefs.POPUP_OFF && isSingleKeyPreviewPopup(popupView)) {
-                popupView.animate().cancel();
-                popupView.setAlpha(0f);
-                popupView.setScaleX(0f);
-                popupView.setScaleY(0f);
-                return;
-            }
-
-            // Deluxe ColorOS 17 Frosted Glass Popup
             popupView.setAlpha(1f);
-            if (popupView.getParent() instanceof ViewGroup parent) {
-                try {
-                    parent.setClipChildren(false);
-                } catch (Throwable ignored) {
-                }
-            }
-            if (popupView instanceof ViewGroup vg) {
-                vg.setClipChildren(false);
-                vg.setClipToPadding(false);
-            }
+            disableAncestorClipping(popupView);
 
             ColorOs17Palette palette = ColorOs17Palette.resolve(context, cfg);
             float density = context.getResources().getDisplayMetrics().density;
             float radiusPx = Math.max(cfg.keyCornerDp + 3f, 14f) * density;
             Typeface tf = cfg.oppoFontEnabled ? CouiTypefaceLoader.getKeyTypeface() : null;
+            boolean singlePreview = isSingleKeyPreviewPopup(popupView);
 
-            stylePopupTree(popupView, palette, cfg, tf, density, radiusPx);
+            stylePopupTree(popupView, singlePreview, palette, cfg, tf, density, radiusPx);
 
             if (animate && cfg.effectiveSpring(context)) {
                 popupView.animate().cancel();
@@ -159,14 +129,14 @@ public final class ColorOs17PopupRuntime {
                     popupView.setPivotX(w * 0.5f);
                     popupView.setPivotY(h);
                 }
-                popupView.setScaleX(0.86f);
-                popupView.setScaleY(0.86f);
-                popupView.setAlpha(0.75f);
+                popupView.setScaleX(0.88f);
+                popupView.setScaleY(0.88f);
+                popupView.setAlpha(0.82f);
                 popupView.animate()
                         .scaleX(1.0f)
                         .scaleY(1.0f)
                         .alpha(1.0f)
-                        .setDuration(125L)
+                        .setDuration(110L)
                         .setInterpolator(POP_INTERPOLATOR)
                         .start();
             } else {
@@ -177,8 +147,24 @@ public final class ColorOs17PopupRuntime {
         }
     }
 
+    private static void disableAncestorClipping(View view) {
+        if (view instanceof ViewGroup vg) {
+            vg.setClipChildren(false);
+            vg.setClipToPadding(false);
+        }
+        android.view.ViewParent p = view.getParent();
+        for (int depth = 0; depth < 3 && p instanceof ViewGroup parent; depth++) {
+            try {
+                parent.setClipChildren(false);
+                parent.setClipToPadding(false);
+            } catch (Throwable ignored) {
+            }
+            p = parent.getParent();
+        }
+    }
+
     /**
-     * Distinguishes a single-key tap preview bubble (<= 1 visible item AND compact width) from a
+     * Distinguishes a single-key tap preview bubble (<= 1 visible item) from a
      * long-press multi-choice accent/symbol strip (> 1 visible item).
      */
     private static boolean isSingleKeyPreviewPopup(View popupView) {
@@ -214,6 +200,8 @@ public final class ColorOs17PopupRuntime {
         Drawable bg = view.getBackground();
         if (bg instanceof CouiGlassKeyDrawable glass) {
             view.setBackground(glass.getOriginal());
+        } else if (bg instanceof CouiKeyholePopupDrawable keyhole) {
+            view.setBackground(keyhole.getOriginal());
         }
         if (view instanceof ViewGroup group) {
             for (int i = 0, c = group.getChildCount(); i < c; i++) {
@@ -224,6 +212,7 @@ public final class ColorOs17PopupRuntime {
 
     private static void stylePopupTree(
             View view,
+            boolean singlePreview,
             ColorOs17Palette palette,
             ColorOs17Prefs.Config cfg,
             Typeface tf,
@@ -236,26 +225,57 @@ public final class ColorOs17PopupRuntime {
 
         boolean isPopupBubble = bg != null && (tag.contains(".popup") || view instanceof ViewGroup);
         if (isPopupBubble && !tag.contains(".popup-highlight")) {
-            CouiGlassKeyDrawable glass;
-            if (bg instanceof CouiGlassKeyDrawable existing) {
-                glass = existing;
+            float lineAlpha = cfg.contourEnabled && cfg.keyContourEnabled
+                    ? palette.circleContourLineAlpha * 1.05f : 0f;
+            float glowAlpha = cfg.contourEnabled && cfg.keyContourEnabled
+                    ? palette.circleInnerGlowAlpha * 1.05f : 0f;
+
+            // Clear Gboard's circular outline clipping, Material backgroundTint, and circular shadow
+            // so the sculpted teardrop keyhole shape renders completely unclipped!
+            view.setBackgroundTintList(null);
+            view.setClipToOutline(false);
+            view.setOutlineProvider(null);
+            view.setElevation(0f);
+            view.setStateListAnimator(null);
+
+            if (singlePreview) {
+                // Sculpted XiaoBu/ColorOS teardrop keyhole popup!
+                CouiKeyholePopupDrawable keyhole;
+                if (bg instanceof CouiKeyholePopupDrawable existing) {
+                    keyhole = existing;
+                } else {
+                    Drawable orig = (bg instanceof CouiGlassKeyDrawable g) ? g.getOriginal() : bg;
+                    Rect pad = new Rect();
+                    boolean hasPad = orig != null && orig.getPadding(pad);
+                    keyhole = new CouiKeyholePopupDrawable(orig, density, pad, hasPad);
+                    view.setBackground(keyhole);
+                }
+                int keyholeFill = palette.dark ? 0xF526262C : 0xFCFFFFFF;
+                keyhole.updateStyle(keyholeFill, lineAlpha, glowAlpha, palette.dark, palette.configVersion);
             } else {
-                Rect pad = new Rect();
-                boolean hasPad = bg.getPadding(pad);
-                glass = new CouiGlassKeyDrawable(
-                        bg, CouiGlassKeyDrawable.ROLE_POPUP, density, null, pad, hasPad);
-                view.setBackground(glass);
+                // Multi-choice long-press accent/symbol strip: sleek rounded ColorOS glass capsule
+                CouiGlassKeyDrawable glass;
+                if (bg instanceof CouiGlassKeyDrawable existing) {
+                    glass = existing;
+                } else {
+                    Drawable orig = (bg instanceof CouiKeyholePopupDrawable k) ? k.getOriginal() : bg;
+                    Rect pad = new Rect();
+                    boolean hasPad = orig != null && orig.getPadding(pad);
+                    glass = new CouiGlassKeyDrawable(
+                            orig, CouiGlassKeyDrawable.ROLE_POPUP, density, null, pad, hasPad);
+                    view.setBackground(glass);
+                }
+                glass.updateStyle(
+                        palette.popupFill,
+                        palette.enterAccent,
+                        radiusPx,
+                        lineAlpha,
+                        glowAlpha,
+                        palette.dark,
+                        palette.keyShadowColor,
+                        false,
+                        palette.configVersion);
             }
-            glass.updateStyle(
-                    palette.popupFill,
-                    palette.enterAccent,
-                    radiusPx,
-                    cfg.contourEnabled && cfg.keyContourEnabled ? palette.circleContourLineAlpha * 1.15f : 0f,
-                    cfg.contourEnabled && cfg.keyContourEnabled ? palette.circleInnerGlowAlpha * 1.15f : 0f,
-                    palette.dark,
-                    palette.keyShadowColor,
-                    false,
-                    palette.configVersion);
         }
 
         if (view instanceof TextView tv) {
@@ -268,8 +288,10 @@ public final class ColorOs17PopupRuntime {
         }
 
         if (view instanceof ViewGroup group) {
+            group.setClipChildren(false);
+            group.setClipToPadding(false);
             for (int i = 0, count = group.getChildCount(); i < count; i++) {
-                stylePopupTree(group.getChildAt(i), palette, cfg, tf, density, radiusPx);
+                stylePopupTree(group.getChildAt(i), singlePreview, palette, cfg, tf, density, radiusPx);
             }
         }
     }

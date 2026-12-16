@@ -267,10 +267,6 @@ public final class CouiGlassKeyDrawable extends Drawable {
                 : cornerRadiusPx;
         int baseFill = (isActivated && activatedFillArgb != 0) ? activatedFillArgb : fillArgb;
 
-        Bitmap cached = CouiContourShaderEngine.getOrRenderCachedSurface(
-                w, h, effRadius, effRadius, density, style, baseFill,
-                lineAlpha, innerGlowAlpha, dark, shadowColor);
-
         int saved = canvas.save();
         canvas.translate(left, top);
         try {
@@ -285,13 +281,9 @@ public final class CouiGlassKeyDrawable extends Drawable {
                 canvas.drawRoundRect(shadowRectF, effRadius + padOut * 0.6f, effRadius + padOut * 0.6f, popupShadowPaint);
             }
 
-            if (cached != null) {
-                canvas.drawBitmap(cached, 0f, 0f, bitmapPaint);
-            } else {
-                CouiContourShaderEngine.drawSurfaceToCanvas(
-                        canvas, w, h, effRadius, effRadius, density, style, baseFill,
-                        lineAlpha, innerGlowAlpha, dark, shadowColor);
-            }
+            CouiContourShaderEngine.drawHardwareOrCached(
+                    canvas, bitmapPaint, w, h, effRadius, effRadius, density, style, baseFill,
+                    lineAlpha, innerGlowAlpha, dark, shadowColor);
 
             // Neighbor proximity illumination: adjacent keys catch soft optical glow & bright rim
             // on the side facing the pressed key!

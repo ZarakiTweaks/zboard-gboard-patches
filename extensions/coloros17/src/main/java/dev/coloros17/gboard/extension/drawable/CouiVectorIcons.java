@@ -222,13 +222,15 @@ public final class CouiVectorIcons {
         }
 
         private void drawBackArrow(Canvas canvas, float s) {
+            // Calibrated 1:1 against native OPPO CPH2797 ColorOS 17 circular back arrow (17-18-20):
+            // Sleek, crisp thin stroke (~1.24u), generous horizontal shaft, wide 45-degree chevron
             strokePaint.setPathEffect(null);
-            strokePaint.setStrokeWidth(1.75f * s);
-            canvas.drawLine(19.2f * s, 12f * s, 5.4f * s, 12f * s, strokePaint);
+            strokePaint.setStrokeWidth(1.24f * s);
+            canvas.drawLine(19.6f * s, 12.0f * s, 4.8f * s, 12.0f * s, strokePaint);
             path.reset();
-            path.moveTo(11.4f * s, 6.0f * s);
-            path.lineTo(5.2f * s, 12f * s);
-            path.lineTo(11.4f * s, 18.0f * s);
+            path.moveTo(11.8f * s, 5.0f * s);
+            path.lineTo(4.7f * s, 12.0f * s);
+            path.lineTo(11.8f * s, 19.0f * s);
             canvas.drawPath(path, strokePaint);
         }
 

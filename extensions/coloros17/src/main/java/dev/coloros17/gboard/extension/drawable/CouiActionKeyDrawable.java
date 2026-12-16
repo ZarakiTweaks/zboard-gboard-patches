@@ -197,18 +197,10 @@ public final class CouiActionKeyDrawable extends Drawable {
             }
 
             canvas.translate(left, top);
-            Bitmap cached = CouiContourShaderEngine.getOrRenderCachedSurface(
-                    w, h, cornerRadiusPx, cornerRadiusPx, density,
+            CouiContourShaderEngine.drawHardwareOrCached(
+                    canvas, bitmapPaint, w, h, cornerRadiusPx, cornerRadiusPx, density,
                     CouiContourShaderEngine.STYLE_ACTION, accentColor,
                     lineAlpha, lineAlpha * 0.30f, dark, 0);
-            if (cached != null) {
-                canvas.drawBitmap(cached, 0f, 0f, bitmapPaint);
-            } else {
-                CouiContourShaderEngine.drawSurfaceToCanvas(
-                        canvas, w, h, cornerRadiusPx, cornerRadiusPx, density,
-                        CouiContourShaderEngine.STYLE_ACTION, accentColor,
-                        lineAlpha, lineAlpha * 0.30f, dark, 0);
-            }
 
             if (neighborGlowProgress > 0.004f && neighborRadiusPx > 1f) {
                 ensureClipPath(w, h, cornerRadiusPx);

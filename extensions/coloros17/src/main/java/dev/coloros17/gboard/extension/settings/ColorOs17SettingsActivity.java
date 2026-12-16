@@ -97,23 +97,23 @@ public final class ColorOs17SettingsActivity extends Activity {
         topBar.setOrientation(LinearLayout.HORIZONTAL);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
 
-        // Floating circular glass Back button calibrated directly to ColorOS 17 Calculator (16:54)
+        // Floating circular glass Back button calibrated 1:1 to OPPO CPH2797 ColorOS 17 (17-18-20)
         FrameLayout backBtn = new FrameLayout(this);
         CouiGlassKeyDrawable backGlass = new CouiGlassKeyDrawable(
                 null, CouiGlassKeyDrawable.ROLE_CIRCLE_PILL, density, null, null, false);
         backGlass.updateStyle(
-                uiDark ? 0xFF19191B : 0xF0FFFFFF,
-                uiDark ? 0xFF2E2E32 : 0xFFE6E8EC,
+                uiDark ? 0xFF202022 : 0xF0FFFFFF,
+                uiDark ? 0xFF2D2D31 : 0xFFE6E8EC,
                 999f,
-                uiDark ? 0.19f : 0.62f,
-                uiDark ? 0.13f : 0.11f,
+                uiDark ? 0.115f : 0.62f,
+                uiDark ? 0.055f : 0.11f,
                 uiDark,
                 uiDark ? 0x30000000 : 0x16000000,
                 false,
                 cfg.version);
         backBtn.setBackground(backGlass);
         ImageView backIcon = new ImageView(this);
-        backIcon.setImageDrawable(CouiVectorIcons.create(CouiVectorIcons.ICON_BACK_ARROW, density, primaryText, 21f));
+        backIcon.setImageDrawable(CouiVectorIcons.create(CouiVectorIcons.ICON_BACK_ARROW, density, primaryText, 25.5f));
         backIcon.setScaleType(ImageView.ScaleType.CENTER);
         backBtn.addView(backIcon, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -139,11 +139,11 @@ public final class ColorOs17SettingsActivity extends Activity {
         CouiGlassKeyDrawable resetGlass = new CouiGlassKeyDrawable(
                 null, CouiGlassKeyDrawable.ROLE_CHIP, density, null, null, false);
         resetGlass.updateStyle(
-                uiDark ? 0xFF19191B : 0xF0FFFFFF,
-                uiDark ? 0xFF2E2E32 : 0xFFE6E8EC,
+                uiDark ? 0xFF202022 : 0xF0FFFFFF,
+                uiDark ? 0xFF323236 : 0xFFE6E8EC,
                 dp(21),
-                uiDark ? 0.19f : 0.58f,
-                uiDark ? 0.13f : 0.10f,
+                uiDark ? 0.145f : 0.58f,
+                uiDark ? 0.085f : 0.10f,
                 uiDark,
                 uiDark ? 0x26000000 : 0x12000000,
                 false,
@@ -238,6 +238,9 @@ public final class ColorOs17SettingsActivity extends Activity {
         addSwitchRow(styleCard, "Right-align pinned toolbar tools",
                 "Keep toolbox left and pack Translate, Clipboard & tools beside mic",
                 cfg.rightAlignToolbar, v -> saveBool(ColorOs17Prefs.KEY_RIGHT_ALIGN_TOOLBAR, v, false));
+        addDivider(styleCard);
+        addSliderRow(styleCard, "Side padding (width)", 0, 24, cfg.sidePaddingDp, "dp",
+                val -> saveInt(ColorOs17Prefs.KEY_SIDE_PADDING_DP, val, false));
 
         // 3. Frosted Glass & Blur
         addSectionHeader("Frosted glass & blur");
@@ -285,7 +288,7 @@ public final class ColorOs17SettingsActivity extends Activity {
         addSectionHeader("Enter button accent");
         LinearLayout enterCard = addGroupCard();
         addSegmentRow(enterCard, "Accent source",
-                new String[]{"Monet", "Blue", "Rose", "Emerald", "Custom"},
+                new String[]{"Monet", "Normal Key", "Blue", "Rose", "Custom"},
                 mapAccentToSegment(cfg.enterAccentMode),
                 idx -> {
                     int mode = mapSegmentToAccent(idx);
@@ -306,8 +309,10 @@ public final class ColorOs17SettingsActivity extends Activity {
         addSectionHeader("Motion, popups & haptics");
         LinearLayout motionCard = addGroupCard();
         addSegmentRow(motionCard, "Key press popups",
-                new String[]{"Frosted Glass", "Stock", "Off"},
-                cfg.popupMode, idx -> saveInt(ColorOs17Prefs.KEY_POPUP_MODE, idx, false));
+                new String[]{"ColorOS Teardrop", "Stock Gboard"},
+                cfg.popupMode == ColorOs17Prefs.POPUP_STOCK ? 1 : 0,
+                idx -> saveInt(ColorOs17Prefs.KEY_POPUP_MODE,
+                        idx == 1 ? ColorOs17Prefs.POPUP_STOCK : ColorOs17Prefs.POPUP_GLASS, false));
         addDivider(motionCard);
         addSwitchRow(motionCard, "Neighbor key proximity glow",
                 "Adjacent keys illuminate toward your pressed key",
@@ -339,9 +344,10 @@ public final class ColorOs17SettingsActivity extends Activity {
 
     private int mapAccentToSegment(int mode) {
         switch (mode) {
-            case ColorOs17Prefs.ACCENT_COUI_BLUE: return 1;
-            case ColorOs17Prefs.ACCENT_ROSE_PINK: return 2;
-            case ColorOs17Prefs.ACCENT_EMERALD: return 3;
+            case ColorOs17Prefs.ACCENT_MATCH_KEYS: return 1;
+            case ColorOs17Prefs.ACCENT_COUI_BLUE: return 2;
+            case ColorOs17Prefs.ACCENT_ROSE_PINK: return 3;
+            case ColorOs17Prefs.ACCENT_EMERALD:
             case ColorOs17Prefs.ACCENT_AMBER:
             case ColorOs17Prefs.ACCENT_CUSTOM: return 4;
             case ColorOs17Prefs.ACCENT_MONET:
@@ -351,9 +357,9 @@ public final class ColorOs17SettingsActivity extends Activity {
 
     private int mapSegmentToAccent(int seg) {
         switch (seg) {
-            case 1: return ColorOs17Prefs.ACCENT_COUI_BLUE;
-            case 2: return ColorOs17Prefs.ACCENT_ROSE_PINK;
-            case 3: return ColorOs17Prefs.ACCENT_EMERALD;
+            case 1: return ColorOs17Prefs.ACCENT_MATCH_KEYS;
+            case 2: return ColorOs17Prefs.ACCENT_COUI_BLUE;
+            case 3: return ColorOs17Prefs.ACCENT_ROSE_PINK;
             case 4: return ColorOs17Prefs.ACCENT_CUSTOM;
             case 0:
             default: return ColorOs17Prefs.ACCENT_MONET;

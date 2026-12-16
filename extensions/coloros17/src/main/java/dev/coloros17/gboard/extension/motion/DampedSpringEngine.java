@@ -220,7 +220,8 @@ public final class DampedSpringEngine implements Choreographer.FrameCallback {
             lightScreenY = lastTouchScreenY;
         }
 
-        float radiusPx = 158f * density;
+        // Tight neighborhood (~1-2 immediately adjacent keys) instead of sprawling across the board
+        float radiusPx = 76f * density;
         neighborScratch.clear();
         ColorOs17KeyboardRuntime.collectNeighborKeyViews(
                 pressedKey, lightScreenX, lightScreenY, radiusPx, neighborScratch);
@@ -243,16 +244,19 @@ public final class DampedSpringEngine implements Choreographer.FrameCallback {
             int nh = neighbor.getHeight();
             if (nw <= 0 || nh <= 0) continue;
 
-            float ncx = locScratch[0] + nw * 0.5f;
-            float ncy = locScratch[1] + nh * 0.5f;
-            float dx = ncx - lightScreenX;
-            float dy = ncy - lightScreenY;
+            // Measure from light source to the closest point on the neighbor key's bounds so
+            // immediately adjacent keys (including wide spacebar/modifiers) glow brightly while
+            // keys 2+ columns away stay crisp and dark!
+            float closestX = Math.max(locScratch[0], Math.min(lightScreenX, locScratch[0] + nw));
+            float closestY = Math.max(locScratch[1], Math.min(lightScreenY, locScratch[1] + nh));
+            float dx = closestX - lightScreenX;
+            float dy = closestY - lightScreenY;
             float dist = (float) Math.hypot(dx, dy);
             if (dist >= radiusPx) continue;
 
             float proximity = clamp01(1f - dist / radiusPx);
-            float target = (float) Math.pow(proximity, 1.15) * 0.92f;
-            if (target < 0.06f) continue;
+            float target = (float) Math.pow(proximity, 1.75) * 0.90f;
+            if (target < 0.08f) continue;
 
             KeyAnimState nst = activeKeys.get(neighbor);
             if (nst == null) {
@@ -261,7 +265,7 @@ public final class DampedSpringEngine implements Choreographer.FrameCallback {
             }
             nst.neighborLightX = lightScreenX - locScratch[0];
             nst.neighborLightY = lightScreenY - locScratch[1];
-            nst.neighborRadiusPx = radiusPx;
+            nst.neighborRadiusPx = radiusPx * 1.15f;
             nst.neighborTarget = target;
             nst.neighborResponse = 0.14f;
             nst.neighborActive = true;

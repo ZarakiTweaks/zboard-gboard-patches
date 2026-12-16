@@ -10,6 +10,7 @@ import android.graphics.RectF;
 import android.graphics.RuntimeShader;
 import android.graphics.Shader;
 import android.os.Build;
+import android.util.Log;
 import android.util.LruCache;
 
 import androidx.annotation.RequiresApi;
@@ -39,6 +40,8 @@ public final class CouiContourShaderEngine {
 
     private static volatile boolean shaderInitAttempted;
     private static volatile Object compiledContourShader; // RuntimeShader on API 33+
+
+    private static final String TAG = "COUI17_AGSL";
 
     private static final String CONTOUR_AGSL = ""
             + "uniform float2 uSize;\n"
@@ -91,8 +94,8 @@ public final class CouiContourShaderEngine {
             + "    float2 p = fragCoord - halfSize;\n"
             + "    float radius = (p.y < 0.0) ? uTopRadius : uBottomRadius;\n"
             + "    float d = sdSquircle(p, halfSize, radius, uCornerWeight);\n"
-            + "    // Smooth anti-aliased edge coverage (no jagged 1px hard rim)\n"
-            + "    float coverage = 1.0 - smoothstep(-1.15, 0.65, d);\n"
+            + "    // Smooth anti-aliased edge coverage\n"
+            + "    float coverage = 1.0 - smoothstep(-1.10, 0.65, d);\n"
             + "    if (coverage <= 0.001) return half4(0.0);\n"
             + "    float3 baseRgb = uSurfaceColor.rgb;\n"
             + "    float baseAlpha = uSurfaceColor.a;\n"
@@ -103,58 +106,58 @@ public final class CouiContourShaderEngine {
             + "    }\n"
             + "    float ny = clamp(p.y / max(halfSize.y, 1.0), -1.0, 1.0);\n"
             + "    float nx = clamp(abs(p.x) / max(halfSize.x, 1.0), 0.0, 1.0);\n"
+            + "    float yNorm = clamp(fragCoord.y / max(uSize.y, 1.0), 0.0, 1.0);\n"
             + "    float dirTop;\n"
             + "    float dirBot;\n"
             + "    if (uTopOnly > 0.5) {\n"
-            + "        // Curved top panel rim: shines smoothly across top edge and fades down top corners\n"
-            + "        dirTop = smoothstep(0.18, -0.78, ny);\n"
+            + "        // Curved top panel contour rim: shines cleanly along top edge & corners,\n"
+            + "        // guaranteed to fade completely to 0.000 before 68% of strip height (zero seam!)\n"
+            + "        float topStripFade = 1.0 - smoothstep(0.06, 0.66, yNorm);\n"
+            + "        dirTop = topStripFade;\n"
             + "        dirBot = 0.0;\n"
             + "    } else if (uIsCircle > 0.5) {\n"
-            + "        // ColorOS 17 CircleButton (matched to Calculator 4:54pm): smooth opposing top-left\n"
-            + "        // and bottom-right luminous arcs that wrap softly around the full ring\n"
+            + "        // Native ColorOS 17 circular glass button (matched 1:1 to OPPO CPH2797 Back circle):\n"
+            + "        // Lush top & bottom luminous cushions with near-zero side stroke so it feels pillowy!\n"
             + "        float2 nDir = normalize(p + float2(1e-5, 0.0));\n"
-            + "        float topArc = smoothstep(-0.25, 0.92, dot(nDir, normalize(float2(-0.18, -0.98))));\n"
-            + "        float botArc = smoothstep(-0.22, 0.92, dot(nDir, normalize(float2(0.18, 0.98))));\n"
+            + "        float topArc = smoothstep(-0.05, 0.96, dot(nDir, normalize(float2(-0.08, -0.997))));\n"
+            + "        float botArc = smoothstep(-0.08, 0.96, dot(nDir, normalize(float2(0.08, 0.997))));\n"
             + "        dirTop = mix(uSideMinFactor, 1.0, topArc);\n"
             + "        dirBot = mix(uSideMinFactor, 1.0, botArc);\n"
             + "    } else {\n"
-            + "        // ColorOS 17 squircle keys & capsules (matched to Breeno on Black & Calculator):\n"
-            + "        // Soft top bevel + pillowy bottom bevel wrapping gracefully around corners,\n"
-            + "        // gently tapering to a low whisper along straight vertical walls.\n"
-            + "        float topY = smoothstep(0.10, -0.82, ny);\n"
-            + "        float botY = smoothstep(-0.10, 0.82, ny);\n"
-            + "        // Keep full brightness around rounded corners; gently soften straight mid-vertical sides\n"
-            + "        float midVertical = (1.0 - max(smoothstep(0.35, 0.95, abs(ny)), 0.0)) * smoothstep(0.65, 0.98, nx);\n"
+            + "        // Native ColorOS 17 squircle keys & capsules (matched to Breeno on Black):\n"
+            + "        // Soft, slightly thicker top & bottom bevels wrapping smoothly around corners\n"
+            + "        // while tapering to a whisper along straight vertical walls.\n"
+            + "        float topY = 1.0 - smoothstep(-0.84, 0.14, ny);\n"
+            + "        float botY = smoothstep(-0.14, 0.84, ny);\n"
+            + "        float midVertical = (1.0 - smoothstep(0.32, 0.94, abs(ny))) * smoothstep(0.62, 0.98, nx);\n"
             + "        float sideAtten = mix(1.0, uSideMinFactor, midVertical);\n"
             + "        dirTop = topY * sideAtten;\n"
             + "        dirBot = botY * sideAtten;\n"
             + "    }\n"
-            + "    // Soft, thicker feathered optical bevel profile (peaks ~1.2px inside edge, NOT a hard\n"
-            + "    // pixel-0 needle line; feathers smoothly inward with pow(x, 2.4) optical bloom!)\n"
-            + "    float outerSoft = smoothstep(0.55, -1.10, d);\n"
-            + "    float topInward = smoothstep(-uTopRimWidth, -0.90, d);\n"
-            + "    float topBevel = (pow(clamp(topInward, 0.0, 1.0), 2.35) * 0.72 + topInward * 0.28) * outerSoft;\n"
-            + "    float botInward = smoothstep(-uBottomRimWidth, -0.90, d);\n"
-            + "    float botBevel = (pow(clamp(botInward, 0.0, 1.0), 2.10) * 0.65 + botInward * 0.35) * outerSoft;\n"
-            + "    float rimAlpha = clamp(topBevel * dirTop * uTopRimAlpha + botBevel * dirBot * uBottomRimAlpha, 0.0, 0.85);\n"
-            + "    // Deep, pillowy ColorOS 17 inward glass bloom (stronger from bottom & corners just like\n"
-            + "    // Calculator's [59,67,57,48,44,43,42...30] and Breeno's [61,60,53,50,48,46] profile!)\n"
+            + "    // Soft, thicker feathered ColorOS 17 optical bevel (peaks ~1.8px inside edge, NEVER a thin\n"
+            + "    // 1px needle line; feathers smoothly inward across ~4-7px!)\n"
+            + "    // IMPORTANT: SkSL requires smoothstep(low, high, x) with strictly low < high!\n"
+            + "    float outerSoft = 1.0 - smoothstep(-2.45, 0.65, d);\n"
+            + "    float topInward = smoothstep(-uTopRimWidth, -1.10, d);\n"
+            + "    float topBevel = (powFast(clamp(topInward, 0.0, 1.0), 1.80) * 0.68 + topInward * 0.32) * outerSoft;\n"
+            + "    float botInward = smoothstep(-uBottomRimWidth, -1.10, d);\n"
+            + "    float botBevel = (powFast(clamp(botInward, 0.0, 1.0), 1.65) * 0.62 + botInward * 0.38) * outerSoft;\n"
+            + "    float rimAlpha = clamp(topBevel * dirTop * uTopRimAlpha + botBevel * dirBot * uBottomRimAlpha, 0.0, 0.78);\n"
+            + "    // Deep, pillowy ColorOS 17 inward glass mist\n"
             + "    float glowBand = smoothstep(-uInnerGlowDepth, 0.0, d);\n"
-            + "    float glowCurve = pow(clamp(glowBand, 0.0, 1.0), 2.2) * 0.75 + glowBand * 0.25;\n"
+            + "    float glowCurve = powFast(clamp(glowBand, 0.0, 1.0), 1.95) * 0.72 + glowBand * 0.28;\n"
             + "    float glowDir;\n"
             + "    if (uTopOnly > 0.5) {\n"
-            + "        glowDir = smoothstep(0.20, -0.92, ny);\n"
+            + "        glowDir = 1.0 - smoothstep(0.02, 0.58, yNorm);\n"
             + "    } else if (uIsCircle > 0.5) {\n"
-            + "        // Rich bottom-weighted glass bowl glow + subtle top cushion\n"
-            + "        glowDir = smoothstep(-0.35, 0.95, ny) * 0.95 + smoothstep(0.35, -0.95, ny) * 0.32;\n"
+            + "        glowDir = smoothstep(-0.30, 0.96, ny) * 0.96 + (1.0 - smoothstep(-0.96, 0.30, ny)) * 0.28;\n"
             + "    } else {\n"
-            + "        glowDir = smoothstep(-0.25, 0.95, ny) * 0.92 + smoothstep(0.25, -0.95, ny) * 0.42;\n"
+            + "        glowDir = smoothstep(-0.22, 0.96, ny) * 0.92 + (1.0 - smoothstep(-0.96, 0.22, ny)) * 0.36;\n"
             + "    }\n"
-            + "    float innerGlow = clamp(glowCurve * glowDir * uInnerGlowAlpha, 0.0, 0.45);\n"
-            + "    // Subtle soft-light dither prevents any 8-bit gradient banding on OLED screens\n"
+            + "    float innerGlow = clamp(glowCurve * glowDir * uInnerGlowAlpha, 0.0, 0.40);\n"
+            + "    // Subtle soft-light dither prevents 8-bit OLED gradient banding\n"
             + "    float n = clamp((rand2(fragCoord * 0.015) - 0.5) * 0.014 + 0.5, 0.0, 1.0);\n"
-            + "    innerGlow = clamp(softLight(n, innerGlow), 0.0, 0.45);\n"
-            + "    // Combine soft luminous bevel + pillowy inner glass bloom over base surface (premultiplied)\n"
+            + "    innerGlow = clamp(softLight(n, innerGlow), 0.0, 0.40);\n"
             + "    float lightAlpha = clamp(rimAlpha + innerGlow * (1.0 - rimAlpha), 0.0, 1.0);\n"
             + "    float3 premulBase = baseRgb * baseAlpha;\n"
             + "    float3 premulOut = premulBase * (1.0 - lightAlpha) + float3(1.0) * lightAlpha;\n"
@@ -212,6 +215,42 @@ public final class CouiContourShaderEngine {
         return bmp;
     }
 
+    /**
+     * Renders a ColorOS 17 luminous glass surface directly with hardware-accelerated AGSL on
+     * API 33+ hardware Canvases (zero Bitmap allocations, 120fps GPU display list!), falling back
+     * to the LRU-cached software Bitmap only when drawing to a software Canvas or pre-API 33.
+     */
+    public static void drawHardwareOrCached(
+            Canvas canvas,
+            Paint bitmapPaint,
+            int width,
+            int height,
+            float topRadiusPx,
+            float bottomRadiusPx,
+            float density,
+            int style,
+            int fillArgb,
+            float lineAlpha,
+            float innerGlowAlpha,
+            boolean dark,
+            int shadowColor) {
+        if (width <= 0 || height <= 0) return;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && canvas.isHardwareAccelerated()) {
+            drawSurfaceToCanvas(canvas, width, height, topRadiusPx, bottomRadiusPx, density,
+                    style, fillArgb, lineAlpha, innerGlowAlpha, dark, shadowColor);
+            return;
+        }
+        Bitmap cached = getOrRenderCachedSurface(
+                width, height, topRadiusPx, bottomRadiusPx, density,
+                style, fillArgb, lineAlpha, innerGlowAlpha, dark, shadowColor);
+        if (cached != null) {
+            canvas.drawBitmap(cached, 0f, 0f, bitmapPaint);
+        } else {
+            drawFallbackCanvas(canvas, width, height, topRadiusPx, bottomRadiusPx, density,
+                    style, fillArgb, lineAlpha, innerGlowAlpha);
+        }
+    }
+
     public static void drawSurfaceToCanvas(
             Canvas canvas,
             int width,
@@ -239,6 +278,7 @@ public final class CouiContourShaderEngine {
 
         int drawH = Math.max(1, Math.round(height - shadowPadBottom));
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && canvas.isHardwareAccelerated()
                 && drawWithAgsl(canvas, width, drawH, topRadiusPx, bottomRadiusPx, density,
                 style, fillArgb, lineAlpha, innerGlowAlpha)) {
             return;
@@ -274,29 +314,28 @@ public final class CouiContourShaderEngine {
                 boolean isPanel = style == STYLE_PANEL_TOP;
                 boolean isPopup = style == STYLE_POPUP;
 
-                // Soft, thicker feathered bevel widths calibrated to OPPO CPH2797 Calculator & Breeno:
-                // Top bevel: ~2.1-2.5dp soft cushion; Bottom bevel: ~3.2-3.8dp thicker pillowy glow!
+                // Soft, thicker (+1.5-2px) feathered bevel widths calibrated 1:1 to OPPO CPH2797
+                // ColorOS 17 Back circle (17-18-20) & Breeno on Black:
+                // Always >= 4.0px so -uTopRimWidth / -uBottomRimWidth < -1.10 strictly in SkSL!
                 float topRimW = isPanel
-                        ? Math.max(3.5f, 2.3f * density)
-                        : (isCircle ? Math.max(4.0f, 2.3f * density) : Math.max(3.8f, 2.2f * density));
+                        ? Math.max(5.0f, 2.7f * density)
+                        : (isCircle ? Math.max(5.2f, 2.7f * density) : Math.max(5.0f, 2.6f * density));
                 float botRimW = isPanel
-                        ? 1.0f
-                        : (isCircle ? Math.max(6.0f, 3.6f * density) : Math.max(5.5f, 3.3f * density));
+                        ? 5.0f
+                        : (isCircle ? Math.max(7.2f, 3.8f * density) : Math.max(6.8f, 3.5f * density));
 
-                // Bottom rim slightly warmer/softer and as bright as (or slightly brighter than) top,
-                // matching Calculator's [53,63,45] top vs [59,67,57,48,44] bottom profile!
                 float topRimAlpha = clamp01(lineAlpha);
-                float botRimAlpha = isPanel ? 0f : clamp01(lineAlpha * (style == STYLE_ACTION ? 0.72f : 1.08f));
+                float botRimAlpha = isPanel ? 0f : clamp01(lineAlpha * (style == STYLE_ACTION ? 0.72f : 1.12f));
 
-                // Deep velvety inner glass bloom (~9-14dp inward feather)
+                // Deep velvety inner glass mist (~10-16dp inward feather)
                 float innerDepth = isPanel
-                        ? Math.min(h * 0.65f, 18f * density)
+                        ? Math.min(h * 0.55f, 16f * density)
                         : (isPopup ? Math.min(minHalf * 0.85f, 16f * density)
-                        : (isCircle ? Math.min(minHalf * 0.90f, 14f * density)
-                        : Math.min(minHalf * 0.75f, 11.5f * density)));
+                        : (isCircle ? Math.min(minHalf * 0.92f, 15f * density)
+                        : Math.min(minHalf * 0.75f, 12f * density)));
 
-                // Gentle side retention so keys feel softly wrapped in glass, never harsh wireframes
-                float sideMin = isCircle ? 0.24f : (isPopup ? 0.30f : 0.22f);
+                // Near-zero side stroke on circles & keys (matches 17-18-20's pure top/bottom pillow!)
+                float sideMin = isCircle ? 0.07f : (isPopup ? 0.14f : 0.10f);
 
                 shader.setFloatUniform("uSize", w, h);
                 shader.setFloatUniform("uTopRadius", clampedTopR);
@@ -323,7 +362,8 @@ public final class CouiContourShaderEngine {
                 canvas.drawRect(0f, 0f, width, height, paint);
                 return true;
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable err) {
+            Log.e(TAG, "drawWithAgsl failed", err);
             return false;
         }
     }
@@ -337,7 +377,8 @@ public final class CouiContourShaderEngine {
             if (!shaderInitAttempted) {
                 try {
                     compiledContourShader = new RuntimeShader(CONTOUR_AGSL);
-                } catch (Throwable ignored) {
+                } catch (Throwable err) {
+                    Log.e(TAG, "CONTOUR_AGSL compile failed!", err);
                     compiledContourShader = null;
                 } finally {
                     shaderInitAttempted = true;
@@ -365,19 +406,21 @@ public final class CouiContourShaderEngine {
             canvas.drawPath(path, fillPaint);
         }
         if (lineAlpha > 0.01f) {
-            float strokeW = Math.max(1.5f, density * 1.4f);
+            float strokeW = Math.max(2.5f, density * 2.1f);
             Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             strokePaint.setStyle(Paint.Style.STROKE);
             strokePaint.setStrokeWidth(strokeW);
             int topColor = Color.argb(Math.round(clamp01(lineAlpha) * 255f), 255, 255, 255);
-            int midColor = Color.argb(Math.round(clamp01(lineAlpha * 0.22f) * 255f), 255, 255, 255);
+            int midColor = style == STYLE_PANEL_TOP
+                    ? Color.TRANSPARENT
+                    : Color.argb(Math.round(clamp01(lineAlpha * 0.12f) * 255f), 255, 255, 255);
             int botColor = style == STYLE_PANEL_TOP
                     ? Color.TRANSPARENT
-                    : Color.argb(Math.round(clamp01(lineAlpha * 1.05f) * 255f), 255, 255, 255);
+                    : Color.argb(Math.round(clamp01(lineAlpha * 1.10f) * 255f), 255, 255, 255);
             strokePaint.setShader(new LinearGradient(
                     0f, 0f, 0f, height,
                     new int[]{topColor, midColor, botColor},
-                    new float[]{0f, 0.5f, 1f},
+                    new float[]{0f, style == STYLE_PANEL_TOP ? 0.55f : 0.5f, 1f},
                     Shader.TileMode.CLAMP));
             int saved = canvas.save();
             canvas.clipPath(path);
@@ -386,10 +429,16 @@ public final class CouiContourShaderEngine {
         }
         if (innerGlowAlpha > 0.01f) {
             Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            int botGlow = Color.argb(Math.round(clamp01(innerGlowAlpha) * 255f), 255, 255, 255);
-            glowPaint.setShader(new LinearGradient(
-                    0f, height, 0f, Math.max(0f, height - density * 14f),
-                    botGlow, Color.TRANSPARENT, Shader.TileMode.CLAMP));
+            int glowCol = Color.argb(Math.round(clamp01(innerGlowAlpha) * 255f), 255, 255, 255);
+            if (style == STYLE_PANEL_TOP) {
+                glowPaint.setShader(new LinearGradient(
+                        0f, 0f, 0f, Math.min(height * 0.55f, density * 14f),
+                        glowCol, Color.TRANSPARENT, Shader.TileMode.CLAMP));
+            } else {
+                glowPaint.setShader(new LinearGradient(
+                        0f, height, 0f, Math.max(0f, height - density * 14f),
+                        glowCol, Color.TRANSPARENT, Shader.TileMode.CLAMP));
+            }
             canvas.drawPath(path, glowPaint);
         }
     }
