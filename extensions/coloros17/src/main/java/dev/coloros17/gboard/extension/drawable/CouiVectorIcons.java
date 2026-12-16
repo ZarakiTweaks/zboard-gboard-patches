@@ -4,11 +4,13 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
 import android.graphics.CornerPathEffect;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 
 /**
@@ -32,6 +34,7 @@ public final class CouiVectorIcons {
     public static final int ICON_RETURN = 10;
     public static final int ICON_DONE = 11;
     public static final int ICON_NEXT = 12;
+    public static final int ICON_WRITING_TOOLS_GRADIENT = 13;
 
     private CouiVectorIcons() {
     }
@@ -167,6 +170,9 @@ public final class CouiVectorIcons {
                         break;
                     case ICON_NEXT:
                         drawNext(canvas, scale);
+                        break;
+                    case ICON_WRITING_TOOLS_GRADIENT:
+                        drawWritingToolsGradient(canvas, scale);
                         break;
                 }
             } finally {
@@ -333,6 +339,64 @@ public final class CouiVectorIcons {
             path.lineTo(19.0f * s, 12.0f * s);
             path.lineTo(13.2f * s, 17.6f * s);
             canvas.drawPath(path, strokePaint);
+        }
+
+        /**
+         * Vibrant ColorOS / Breeno gradient Writing Tools icon (outlined diagonal pencil +
+         * upper-left warm orange sparkle + lower-right sky-blue sparkle).
+         */
+        private void drawWritingToolsGradient(Canvas canvas, float s) {
+            strokePaint.setPathEffect(null);
+            strokePaint.setStrokeWidth(1.85f * s);
+
+            // Diagonal rainbow gradient across the outlined pencil (bottom-left violet -> magenta ->
+            // warm orange/yellow -> emerald green -> sky blue)
+            LinearGradient pencilGrad = new LinearGradient(
+                    5.0f * s, 19.0f * s, 18.5f * s, 5.5f * s,
+                    new int[]{0xFF9C4DFF, 0xFFDB3EC8, 0xFFF58220, 0xFF6CD436, 0xFF1EC88A, 0xFF1FA2FF},
+                    new float[]{0.0f, 0.24f, 0.48f, 0.68f, 0.84f, 1.0f},
+                    Shader.TileMode.CLAMP);
+            strokePaint.setShader(pencilGrad);
+
+            // Outlined diagonal pencil body pointing toward bottom-left (5.2, 18.8)
+            path.reset();
+            path.moveTo(5.6f * s, 18.4f * s);
+            path.lineTo(6.9f * s, 13.7f * s);
+            path.lineTo(14.6f * s, 6.0f * s);
+            path.quadTo(15.9f * s, 4.7f * s, 17.2f * s, 6.0f * s);
+            path.lineTo(18.0f * s, 6.8f * s);
+            path.quadTo(19.3f * s, 8.1f * s, 18.0f * s, 9.4f * s);
+            path.lineTo(10.3f * s, 17.1f * s);
+            path.close();
+            canvas.drawPath(path, strokePaint);
+
+            // Eraser collar line near top-right of pencil
+            canvas.drawLine(12.8f * s, 7.8f * s, 16.2f * s, 11.2f * s, strokePaint);
+            strokePaint.setShader(null);
+
+            // Upper-left 4-point warm orange sparkle
+            fillPaint.setPathEffect(null);
+            fillPaint.setColor(0xFFF36F35);
+            drawFourPointSparkle(canvas, 6.4f * s, 7.6f * s, 2.75f * s);
+
+            // Lower-right 4-point vibrant blue sparkle
+            fillPaint.setColor(0xFF1F9CF5);
+            drawFourPointSparkle(canvas, 17.6f * s, 16.9f * s, 2.75f * s);
+
+            // Restore fillPaint tint color
+            fillPaint.setColor(color);
+        }
+
+        private void drawFourPointSparkle(Canvas canvas, float cx, float cy, float r) {
+            float inner = r * 0.30f;
+            path.reset();
+            path.moveTo(cx, cy - r);
+            path.quadTo(cx + inner * 0.4f, cy - inner * 0.4f, cx + r, cy);
+            path.quadTo(cx + inner * 0.4f, cy + inner * 0.4f, cx, cy + r);
+            path.quadTo(cx - inner * 0.4f, cy + inner * 0.4f, cx - r, cy);
+            path.quadTo(cx - inner * 0.4f, cy - inner * 0.4f, cx, cy - r);
+            path.close();
+            canvas.drawPath(path, fillPaint);
         }
 
         private void drawBackspace(Canvas canvas, float s) {

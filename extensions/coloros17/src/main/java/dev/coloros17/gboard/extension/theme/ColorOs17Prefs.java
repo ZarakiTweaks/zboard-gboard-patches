@@ -71,6 +71,7 @@ public final class ColorOs17Prefs {
     public static final String KEY_RIGHT_ALIGN_TOOLBAR = "right_align_toolbar";
     public static final String KEY_SIDE_PADDING_DP = "side_padding_dp";
     public static final String KEY_FONT_SCALE_PCT = "key_font_scale_pct";
+    public static final String KEY_WRITING_TOOLS_GRADIENT = "writing_tools_gradient_enabled";
 
     public static final int DEFAULT_BLUR_RADIUS = 56;
     public static final int DEFAULT_PANEL_OPACITY_AUTO = -1;
@@ -205,7 +206,8 @@ public final class ColorOs17Prefs {
                 true,
                 true,
                 DEFAULT_SIDE_PADDING_DP,
-                DEFAULT_FONT_SCALE_PCT
+                DEFAULT_FONT_SCALE_PCT,
+                true
         );
 
         public final int version;
@@ -240,6 +242,7 @@ public final class ColorOs17Prefs {
         public final boolean rightAlignToolbar;
         public final int sidePaddingDp;
         public final int keyFontScalePct;
+        public final boolean writingToolsGradientEnabled;
 
         public Config(
                 int version,
@@ -273,7 +276,8 @@ public final class ColorOs17Prefs {
                 boolean oppoFontEnabled,
                 boolean rightAlignToolbar,
                 int sidePaddingDp,
-                int keyFontScalePct) {
+                int keyFontScalePct,
+                boolean writingToolsGradientEnabled) {
             this.version = version;
             this.enabled = enabled;
             this.visualTier = visualTier;
@@ -306,6 +310,7 @@ public final class ColorOs17Prefs {
             this.rightAlignToolbar = rightAlignToolbar;
             this.sidePaddingDp = sidePaddingDp;
             this.keyFontScalePct = keyFontScalePct;
+            this.writingToolsGradientEnabled = writingToolsGradientEnabled;
         }
 
         public static Config from(SharedPreferences sp, int version) {
@@ -333,7 +338,7 @@ public final class ColorOs17Prefs {
                     clamp(sp.getInt(KEY_ENTER_ACCENT_MODE, ACCENT_MONET), ACCENT_MONET, ACCENT_MATCH_KEYS),
                     sp.getInt(KEY_ENTER_CUSTOM_COLOR, DEFAULT_CUSTOM_ENTER_COLOR) | 0xFF000000,
                     sp.getBoolean(KEY_ENTER_MONET_BOOST, true),
-                    sp.getBoolean(KEY_ENTER_CAUSTIC_GLOW, true),
+                    false,
                     sp.getBoolean(KEY_SPRING_PRESS, true),
                     clamp(sp.getInt(KEY_SPRING_STRENGTH, SPRING_NORMAL), SPRING_SUBTLE, SPRING_BOUNCY),
                     sp.getBoolean(KEY_SPOTLIGHT, true),
@@ -348,7 +353,8 @@ public final class ColorOs17Prefs {
                     sp.getBoolean(KEY_OPPO_FONT, true),
                     sp.getBoolean(KEY_RIGHT_ALIGN_TOOLBAR, true),
                     clamp(sp.getInt(KEY_SIDE_PADDING_DP, DEFAULT_SIDE_PADDING_DP), 0, 24),
-                    clamp(sp.getInt(KEY_FONT_SCALE_PCT, DEFAULT_FONT_SCALE_PCT), 80, 130)
+                    clamp(sp.getInt(KEY_FONT_SCALE_PCT, DEFAULT_FONT_SCALE_PCT), 80, 130),
+                    sp.getBoolean(KEY_WRITING_TOOLS_GRADIENT, true)
             );
         }
 

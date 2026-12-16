@@ -234,6 +234,10 @@ public final class ColorOs17SettingsActivity extends Activity {
                 "Use ColorOS icons for toolbox, mic, shift/caps, search & return",
                 cfg.oppoIconsEnabled, v -> saveBool(ColorOs17Prefs.KEY_OPPO_ICONS, v, false));
         addDivider(styleCard);
+        addSwitchRow(styleCard, "Gradient Writing Tools icon",
+                "Use colorful gradient pencil & sparkles icon on toolbar & menu",
+                cfg.writingToolsGradientEnabled, v -> saveBool(ColorOs17Prefs.KEY_WRITING_TOOLS_GRADIENT, v, false));
+        addDivider(styleCard);
         addSwitchRow(styleCard, "Spacebar waveform icon",
                 "Display the signature ColorOS 7-bar audio icon on spacebar",
                 cfg.spacebarWaveformEnabled, v -> saveBool(ColorOs17Prefs.KEY_SPACEBAR_WAVEFORM, v, false));
@@ -313,10 +317,6 @@ public final class ColorOs17SettingsActivity extends Activity {
         addSwitchRow(enterCard, "ColorOS vibrancy boost",
                 "Enhance wallpaper Monet chroma via HCT tone curve",
                 cfg.enterMonetBoost, v -> saveBool(ColorOs17Prefs.KEY_ENTER_MONET_BOOST, v, true));
-        addDivider(enterCard);
-        addSwitchRow(enterCard, "Caustic outer glow",
-                "Cast a soft colored halo around the Enter button",
-                cfg.enterCausticGlow, v -> saveBool(ColorOs17Prefs.KEY_ENTER_CAUSTIC_GLOW, v, false));
 
         // 6. Motion, Popups & Haptics
         addSectionHeader("Motion, popups & haptics");

@@ -177,27 +177,6 @@ public final class CouiActionKeyDrawable extends Drawable {
 
         int saved = canvas.save();
         try {
-            // Optional ColorOS 17 soft colored caustic halo cast gently beneath the Enter pill
-            // (full radial bounds so the gradient reaches pure 0.0 alpha without ever clipping!)
-            if (causticGlowEnabled) {
-                float cx = left + w * 0.5f;
-                float cy = top + h * 0.58f;
-                float haloR = Math.min(w, h) * 0.78f + 6f * density;
-                int haloAlpha = dark ? 76 : 56;
-                int rgb = accentColor & 0x00FFFFFF;
-                causticPaint.setShader(new RadialGradient(
-                        cx, cy, haloR,
-                        new int[]{
-                                (haloAlpha << 24) | rgb,
-                                ((haloAlpha * 2 / 5) << 24) | rgb,
-                                ((haloAlpha / 10) << 24) | rgb,
-                                Color.TRANSPARENT
-                        },
-                        new float[]{0f, 0.45f, 0.74f, 1f},
-                        Shader.TileMode.CLAMP));
-                canvas.drawRect(cx - haloR, cy - haloR, cx + haloR, cy + haloR, causticPaint);
-            }
-
             canvas.translate(left, top);
             CouiContourShaderEngine.drawHardwareOrCached(
                     canvas, bitmapPaint, w, h, cornerRadiusPx, cornerRadiusPx, density,

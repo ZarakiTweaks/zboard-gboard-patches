@@ -231,9 +231,23 @@ public final class ColorOs17KeyboardRuntime {
             if (cfg.themeMode != ColorOs17Prefs.THEME_AUTO) {
                 tv.setTextColor(palette.primaryText);
             }
-        } else if (view instanceof ImageView img && cfg.themeMode != ColorOs17Prefs.THEME_AUTO) {
-            img.setImageTintList(ColorStateList.valueOf(palette.primaryText));
-            img.setColorFilter(palette.primaryText, PorterDuff.Mode.SRC_IN);
+        } else if (view instanceof ImageView img) {
+            if (cfg.writingToolsGradientEnabled && isWritingToolsIcon(img)) {
+                float density = img.getResources().getDisplayMetrics().density;
+                Drawable cur = img.getDrawable();
+                if (!(cur instanceof CouiVectorIcons.CouiIconDrawable existing
+                        && existing.getIconType() == CouiVectorIcons.ICON_WRITING_TOOLS_GRADIENT)) {
+                    img.clearColorFilter();
+                    img.setImageTintList(null);
+                    img.setImageDrawable(CouiVectorIcons.create(
+                            CouiVectorIcons.ICON_WRITING_TOOLS_GRADIENT, density, palette.primaryText, 23f));
+                }
+                return;
+            }
+            if (cfg.themeMode != ColorOs17Prefs.THEME_AUTO) {
+                img.setImageTintList(ColorStateList.valueOf(palette.primaryText));
+                img.setColorFilter(palette.primaryText, PorterDuff.Mode.SRC_IN);
+            }
         } else if (view instanceof ViewGroup vg) {
             for (int i = 0, c = vg.getChildCount(); i < c; i++) {
                 stylePanelTextAndIcons(vg.getChildAt(i), palette, cfg, tf);
@@ -850,7 +864,8 @@ public final class ColorOs17KeyboardRuntime {
                         makeInnerSurfaceTransparent(v, state);
                     }
                     if (t.tag.contains(".keyboard-header-area")) {
-                        styleHeaderDescendants(v, forceTextColors, cfg.oppoIconsEnabled, lettersUppercase,
+                        styleHeaderDescendants(v, forceTextColors, cfg.oppoIconsEnabled,
+                                cfg.writingToolsGradientEnabled, lettersUppercase,
                                 keyTypeface, iconColor, palette.secondaryText, density, state);
                     }
                     break;
@@ -905,8 +920,9 @@ public final class ColorOs17KeyboardRuntime {
                     if (forceTextColors) {
                         styleKeyContent(pillTarget, false, true, lettersUppercase, cfg, keyTypeface,
                                 palette.primaryText, palette.secondaryText, density, state);
-                    } else if (cfg.oppoIconsEnabled) {
-                        applyOppoIconsInScope(pillTarget, iconColor, lettersUppercase, density, state);
+                    } else if (cfg.oppoIconsEnabled || cfg.writingToolsGradientEnabled) {
+                        applyOppoIconsInScope(pillTarget, iconColor, cfg.oppoIconsEnabled,
+                                cfg.writingToolsGradientEnabled, lettersUppercase, density, state);
                     }
                     break;
                 }
@@ -954,7 +970,7 @@ public final class ColorOs17KeyboardRuntime {
         }
         Rect orig = state.originalPaddings.get(root);
         if (orig == null) return;
-        int padTop = Math.max(orig.top, Math.round(8f * density));
+        int padTop = Math.max(orig.top, Math.round(7f * density));
         if (root.getPaddingTop() != padTop) {
             root.setPadding(orig.left, padTop, orig.right, orig.bottom);
         }
@@ -968,20 +984,14 @@ public final class ColorOs17KeyboardRuntime {
         }
         Rect orig = state.originalPaddings.get(header);
         if (orig == null) return;
-        // Keep vertical padding light inside header so 43.5dp circles never get squished;
-        // breathing room above the keys is added cleanly to .keyboard-body-area's top padding!
-        int padTop = Math.max(orig.top, Math.round(2f * density));
-        int padBot = Math.max(orig.bottom, Math.round(3f * density));
+        int padTop = Math.max(orig.top, Math.round(3f * density));
+        int padBot = Math.max(orig.bottom, Math.round(5f * density));
         int desiredSide = Math.round(Math.max(7f, sidePaddingDp + 3f) * density);
         int padH = Math.max(orig.left, desiredSide);
         int padR = Math.max(orig.right, desiredSide);
         if (header.getPaddingTop() != padTop || header.getPaddingBottom() != padBot
                 || header.getPaddingLeft() != padH || header.getPaddingRight() != padR) {
             header.setPadding(padH, padTop, padR, padBot);
-        }
-        int minH = Math.round(52f * density);
-        if (header.getMinimumHeight() < minH) {
-            header.setMinimumHeight(minH);
         }
         if (header instanceof ViewGroup vg) {
             vg.setClipToPadding(false);
@@ -990,12 +1000,11 @@ public final class ColorOs17KeyboardRuntime {
     }
 
     /**
-     * Applies user-configurable left/right side margins AND top breathing room to
-     * .keyboard-body-area so the 43.5dp circular toolbar buttons sit comfortably above QWERTY.
+     * Applies user-configurable left/right side margins to .keyboard-body-area cleanly
+     * without altering vertical key row spacing.
      */
     private static void applyBodySidePadding(SessionState state, int sidePaddingDp, float density) {
         int extraSidePx = Math.round(Math.max(0, sidePaddingDp) * density);
-        int extraTopPx = Math.round(7f * density);
         for (int i = 0, n = state.bodyAreas.size(); i < n; i++) {
             View body = state.bodyAreas.get(i).get();
             if (body == null || !body.isAttachedToWindow()) continue;
@@ -1008,9 +1017,8 @@ public final class ColorOs17KeyboardRuntime {
             if (orig == null) continue;
             int padL = orig.left + extraSidePx;
             int padR = orig.right + extraSidePx;
-            int padT = orig.top + extraTopPx;
-            if (body.getPaddingLeft() != padL || body.getPaddingRight() != padR || body.getPaddingTop() != padT) {
-                body.setPadding(padL, padT, padR, orig.bottom);
+            if (body.getPaddingLeft() != padL || body.getPaddingRight() != padR || body.getPaddingTop() != orig.top) {
+                body.setPadding(padL, orig.top, padR, orig.bottom);
             }
         }
     }
@@ -1070,13 +1078,12 @@ public final class ColorOs17KeyboardRuntime {
         // Sort by existing left edge so user's custom drag order is always preserved
         Collections.sort(items, (a, b) -> Integer.compare(a.getLeft(), b.getLeft()));
 
-        // 43.5dp circles + 8.5dp even gap between every top circle button (Translate, Clipboard, Mic)
-        int slotW = Math.round(52f * density);
+        int slotW = Math.round(49.5f * density);
         int availW = barW - bar.getPaddingLeft() - bar.getPaddingRight();
         if (count * slotW > availW) {
-            slotW = Math.max(Math.round(44.5f * density), availW / count);
+            slotW = Math.max(Math.round(43.5f * density), availW / count);
         }
-        int rightEdge = barW - bar.getPaddingRight() - Math.round(1.5f * density);
+        int rightEdge = barW - bar.getPaddingRight() + Math.round(1.5f * density);
         int startX = Math.max(bar.getPaddingLeft(), rightEdge - count * slotW);
 
         for (int i = 0; i < count; i++) {
@@ -1328,7 +1335,7 @@ public final class ColorOs17KeyboardRuntime {
             Object rawTag = view.getTag();
             String tag = rawTag instanceof String s ? s : "";
             String desc = resolveKeyContentDescription(view);
-            int extraGap = Math.round(3.0f * density); // ~1.55x total gap between Shift<->Z & M<->Backspace
+            int extraGap = Math.round(5.3f * density); // 2x total gap between Shift<->Z & M<->Backspace
             if (tag.contains(".for-capslock-key") || tag.contains(".for-shift-key")
                     || desc.contains("shift") || desc.contains("caps")) {
                 inset.right += extraGap;
@@ -1587,6 +1594,20 @@ public final class ColorOs17KeyboardRuntime {
                 break;
             }
         }
+        if (tag.startsWith(".background-icon.for-mic") || tag.startsWith(".background-icon.for-sticky-mic")) {
+            // Promote Mic/Rambler pill to its outer FrameLayout slot so it gets the exact same
+            // 43.5dp circle diameter as Toolbox, Translate & Clipboard (instead of 39dp inner box)!
+            if (iconOrPill.getParent() instanceof View parent) {
+                int pw = parent.getWidth();
+                int ph = parent.getHeight();
+                int maxSlot = Math.round(64f * density);
+                if (pw > 0 && ph > 0 && pw <= maxSlot && ph <= maxSlot
+                        && Math.min(pw, ph) > Math.min(iconOrPill.getWidth(), iconOrPill.getHeight())) {
+                    return parent;
+                }
+            }
+            return iconOrPill;
+        }
         if (!tag.startsWith(".icon.for-access-point-icon")) {
             return iconOrPill;
         }
@@ -1710,8 +1731,10 @@ public final class ColorOs17KeyboardRuntime {
             if (isBackgroundOrBorderImageView(img, view == keyBgView, tag, isSpaceBar)) {
                 return;
             }
-            // Swap native ColorOS 17 outline icons (Toolbox, Shift/Caps, Backspace, Emoji, Mic)
-            if (cfg.oppoIconsEnabled && tryApplyOppoIcon(img, tag, primaryColor, lettersUppercase, density, state)) {
+            // Swap native ColorOS 17 outline icons (Toolbox, Mic, Shift/Caps, Backspace, Emoji, Writing Tools)
+            if ((cfg.oppoIconsEnabled || cfg.writingToolsGradientEnabled)
+                    && tryApplyOppoIcon(img, tag, primaryColor, cfg.oppoIconsEnabled,
+                    cfg.writingToolsGradientEnabled, lettersUppercase, density, state)) {
                 return;
             }
             if (forceTextColors) {
@@ -1760,6 +1783,8 @@ public final class ColorOs17KeyboardRuntime {
     private static void applyOppoIconsInScope(
             View view,
             int iconColor,
+            boolean oppoIconsEnabled,
+            boolean writingToolsGradient,
             boolean lettersUppercase,
             float density,
             SessionState state) {
@@ -1767,10 +1792,12 @@ public final class ColorOs17KeyboardRuntime {
         if (view instanceof ImageView img) {
             Object rawTag = view.getTag();
             String tag = rawTag instanceof String s ? s : "";
-            tryApplyOppoIcon(img, tag, iconColor, lettersUppercase, density, state);
+            tryApplyOppoIcon(img, tag, iconColor, oppoIconsEnabled, writingToolsGradient,
+                    lettersUppercase, density, state);
         } else if (view instanceof ViewGroup vg) {
             for (int i = 0, c = vg.getChildCount(); i < c; i++) {
-                applyOppoIconsInScope(vg.getChildAt(i), iconColor, lettersUppercase, density, state);
+                applyOppoIconsInScope(vg.getChildAt(i), iconColor, oppoIconsEnabled,
+                        writingToolsGradient, lettersUppercase, density, state);
             }
         }
     }
@@ -1818,21 +1845,55 @@ public final class ColorOs17KeyboardRuntime {
         return Character.isUpperCase(cs.charAt(0));
     }
 
+    private static boolean isWritingToolsIcon(ImageView img) {
+        Object rawTag = img.getTag();
+        String tag = rawTag instanceof String s ? s.toLowerCase(Locale.US) : "";
+        if (tag.contains("background-icon") || tag.contains("chevron") || tag.contains("arrow")) {
+            return false;
+        }
+        String desc = resolveKeyContentDescription(img);
+        if (desc.contains("writing") || desc.contains("proofread") || desc.contains("rewrite")
+                || tag.contains("jarvis") || tag.contains("writing_tools") || tag.contains("writing-tools")) {
+            return true;
+        }
+        if (img.getParent() instanceof ViewGroup parent) {
+            for (int i = 0, c = parent.getChildCount(); i < c; i++) {
+                View sib = parent.getChildAt(i);
+                if (sib instanceof TextView tv && tv.getText() != null) {
+                    String txt = tv.getText().toString().toLowerCase(Locale.US);
+                    if (txt.contains("writing") || txt.contains("proofread")) {
+                        if (img.getLeft() <= parent.getWidth() / 2) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
     /**
-     * Replaces Gboard's stock Material Toolbox, Mic, Emoji, 3-state Shift/CapsLock, and Backspace
-     * icons with crisp, pixel-calibrated ColorOS 17 outline vector drawables.
+     * Replaces Gboard's stock Material Toolbox, Mic, Emoji, 3-state Shift/CapsLock, Backspace,
+     * and optional Gradient Writing Tools icons with pixel-calibrated ColorOS 17 vector drawables.
      */
     private static boolean tryApplyOppoIcon(
             ImageView img,
             String tag,
             int iconColor,
+            boolean oppoIconsEnabled,
+            boolean writingToolsGradient,
             boolean lettersUppercase,
             float density,
             SessionState state) {
         int iconType = 0;
         float sizeDp = 21f;
 
-        if (tag.contains(".icon.for-access-point-icon.entry")) {
+        if (writingToolsGradient && isWritingToolsIcon(img)) {
+            iconType = CouiVectorIcons.ICON_WRITING_TOOLS_GRADIENT;
+            sizeDp = 23f;
+        } else if (!oppoIconsEnabled) {
+            return false;
+        } else if (tag.contains(".icon.for-access-point-icon.entry")) {
             // Authentic Breeno top-left briefcase/toolbox icon
             iconType = CouiVectorIcons.ICON_TOOLBOX;
             sizeDp = 22.5f;
@@ -1978,6 +2039,7 @@ public final class ColorOs17KeyboardRuntime {
             View view,
             boolean forceTextColors,
             boolean oppoIconsEnabled,
+            boolean writingToolsGradient,
             boolean lettersUppercase,
             Typeface keyTypeface,
             int primaryColor,
@@ -1999,7 +2061,9 @@ public final class ColorOs17KeyboardRuntime {
                 tv.setTextColor(primaryColor);
             }
         } else if (view instanceof ImageView img) {
-            if (oppoIconsEnabled && tryApplyOppoIcon(img, tag, primaryColor, lettersUppercase, density, state)) {
+            if ((oppoIconsEnabled || writingToolsGradient)
+                    && tryApplyOppoIcon(img, tag, primaryColor, oppoIconsEnabled,
+                    writingToolsGradient, lettersUppercase, density, state)) {
                 return;
             }
             if (forceTextColors && !isBackgroundOrBorderImageView(img, false, tag, false)) {
@@ -2012,7 +2076,8 @@ public final class ColorOs17KeyboardRuntime {
         } else if (view instanceof ViewGroup group) {
             for (int i = 0, c = group.getChildCount(); i < c; i++) {
                 styleHeaderDescendants(group.getChildAt(i), forceTextColors, oppoIconsEnabled,
-                        lettersUppercase, keyTypeface, primaryColor, secondaryColor, density, state);
+                        writingToolsGradient, lettersUppercase, keyTypeface, primaryColor,
+                        secondaryColor, density, state);
             }
         }
     }
