@@ -1078,12 +1078,13 @@ public final class ColorOs17KeyboardRuntime {
         // Sort by existing left edge so user's custom drag order is always preserved
         Collections.sort(items, (a, b) -> Integer.compare(a.getLeft(), b.getLeft()));
 
-        int slotW = Math.round(49.5f * density);
+        // Uniform ~7dp gaps between all right-side 43.5dp circles (including Clipboard <-> Mic!)
+        int slotW = Math.round(50.5f * density);
         int availW = barW - bar.getPaddingLeft() - bar.getPaddingRight();
         if (count * slotW > availW) {
-            slotW = Math.max(Math.round(43.5f * density), availW / count);
+            slotW = Math.max(Math.round(44.5f * density), availW / count);
         }
-        int rightEdge = barW - bar.getPaddingRight() + Math.round(1.5f * density);
+        int rightEdge = barW - bar.getPaddingRight() - Math.round(4.0f * density);
         int startX = Math.max(bar.getPaddingLeft(), rightEdge - count * slotW);
 
         for (int i = 0; i < count; i++) {
@@ -1319,17 +1320,21 @@ public final class ColorOs17KeyboardRuntime {
     }
 
     /**
-     * Normalizes inter-key visual insets so EVERY key (letters, spacebar, emoji, punctuation,
-     * Enter) shares an identical ~5.3dp (~14px) horizontal gap and clean vertical gap, while
-     * adding a Breeno-style 1.5x breathing gap between Shift <-> Z and M <-> Backspace.
+     * Preserves Gboard's exact native vertical insets (keeping Enter top-aligned with the bottom
+     * row, spacebar full-height, and key labels perfectly centered vertically!) while normalizing
+     * horizontal spacing to a consistent ~5.3dp (~14px) gap across all keys and adding a 2x gap
+     * between Shift <-> Z and M <-> Backspace.
      */
     private static void normalizeKeyVisualInset(Rect inset, View view, int role, float density) {
         int uniformH = Math.round(2.65f * density);
-        int uniformV = Math.round(4.1f * density);
         inset.left = uniformH;
         inset.right = uniformH;
-        inset.top = uniformV;
-        inset.bottom = uniformV;
+        // Preserve Gboard's extracted vertical insets; only supply a safe fallback if empty
+        if (inset.top == 0 && inset.bottom == 0 && role != CouiGlassKeyDrawable.ROLE_SPACE) {
+            int fallbackV = Math.round(4.8f * density);
+            inset.top = fallbackV;
+            inset.bottom = fallbackV;
+        }
 
         if (role == CouiGlassKeyDrawable.ROLE_MODIFIER && view != null) {
             Object rawTag = view.getTag();
@@ -1346,12 +1351,10 @@ public final class ColorOs17KeyboardRuntime {
     }
 
     private static void tightenKeyVisualInset(Rect inset, float density) {
+        // Keep Gboard's native vertical inset on Enter so its top/bottom align 1:1 with the bottom row!
         int uniformH = Math.round(2.65f * density);
-        int uniformV = Math.round(4.1f * density);
         inset.left = uniformH;
         inset.right = uniformH;
-        inset.top = uniformV;
-        inset.bottom = uniformV;
     }
 
     private static void clearBackgroundTint(View view, SessionState state) {
@@ -1933,6 +1936,8 @@ public final class ColorOs17KeyboardRuntime {
                 iconType = CouiVectorIcons.ICON_SHIFT;
             }
             sizeDp = 26.5f; // +8% larger Shift icon
+            // Visually center inside the narrower Shift keycap (inset.right has +5.3dp extra gap)
+            img.setTranslationX(-2.65f * density);
             state.shiftIconCanary = new WeakReference<>(img);
         } else if (isNavBackIcon(img)) {
             iconType = CouiVectorIcons.ICON_BACK_ARROW;
@@ -1945,6 +1950,8 @@ public final class ColorOs17KeyboardRuntime {
             } else if (desc.contains("delete") || desc.contains("backspace")) {
                 iconType = CouiVectorIcons.ICON_BACKSPACE;
                 sizeDp = 26.5f; // +4% larger Backspace icon
+                // Visually center inside the narrower Backspace keycap (inset.left has +5.3dp extra gap)
+                img.setTranslationX(2.65f * density);
             } else {
                 // Fallback identification for bottom-row Emoji key (.keytop.for-bottom-key without .dark)
                 if (img.getParent() instanceof View parent) {
@@ -2113,6 +2120,7 @@ public final class ColorOs17KeyboardRuntime {
         if (!state.replacedIconDrawables.isEmpty()) {
             for (Map.Entry<ImageView, Drawable> e : state.replacedIconDrawables.entrySet()) {
                 try {
+                    e.getKey().setTranslationX(0f);
                     e.getKey().setImageDrawable(e.getValue());
                 } catch (Throwable ignored) {
                 }

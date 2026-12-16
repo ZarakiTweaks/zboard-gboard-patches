@@ -349,11 +349,10 @@ public final class CouiVectorIcons {
             strokePaint.setPathEffect(null);
             strokePaint.setStrokeWidth(1.85f * s);
 
-            // Diagonal rainbow gradient across the outlined pencil (bottom-left violet -> magenta ->
-            // warm orange/yellow -> emerald green -> sky blue)
+            // Soft luminous pastel rainbow gradient across the outlined pencil
             LinearGradient pencilGrad = new LinearGradient(
                     5.0f * s, 19.0f * s, 18.5f * s, 5.5f * s,
-                    new int[]{0xFF9C4DFF, 0xFFDB3EC8, 0xFFF58220, 0xFF6CD436, 0xFF1EC88A, 0xFF1FA2FF},
+                    new int[]{0xFFC596FF, 0xFFF794CF, 0xFFFFB97A, 0xFFB0EB84, 0xFF82E8BE, 0xFF84CEFF},
                     new float[]{0.0f, 0.24f, 0.48f, 0.68f, 0.84f, 1.0f},
                     Shader.TileMode.CLAMP);
             strokePaint.setShader(pencilGrad);
@@ -374,13 +373,13 @@ public final class CouiVectorIcons {
             canvas.drawLine(12.8f * s, 7.8f * s, 16.2f * s, 11.2f * s, strokePaint);
             strokePaint.setShader(null);
 
-            // Upper-left 4-point warm orange sparkle
+            // Upper-left 4-point pastel coral-peach sparkle
             fillPaint.setPathEffect(null);
-            fillPaint.setColor(0xFFF36F35);
+            fillPaint.setColor(0xFFFFA37D);
             drawFourPointSparkle(canvas, 6.4f * s, 7.6f * s, 2.75f * s);
 
-            // Lower-right 4-point vibrant blue sparkle
-            fillPaint.setColor(0xFF1F9CF5);
+            // Lower-right 4-point pastel sky-blue sparkle
+            fillPaint.setColor(0xFF7ECEFF);
             drawFourPointSparkle(canvas, 17.6f * s, 16.9f * s, 2.75f * s);
 
             // Restore fillPaint tint color
