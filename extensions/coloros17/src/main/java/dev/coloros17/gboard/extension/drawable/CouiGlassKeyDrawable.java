@@ -239,12 +239,12 @@ public final class CouiGlassKeyDrawable extends Drawable {
         int h = bottom - top;
         if (w <= 1 || h <= 1) return;
 
-        // Uniform 40.5dp ColorOS 17 circular glass pills (~4% fuller than 39dp, matching Breeno!),
-        // while wide top-bar capsules (e.g. Undo / Reset pill) stay true full-capsule pills.
+        // Uniform 43.5dp ColorOS 17 circular glass pills (~8% bigger than 40.5dp!),
+        // while wide top-bar capsules stay true full-capsule pills.
         // IMPORTANT: NEVER cap height on ROLE_CHIP (Clipboard cards / suggestions need full height!).
-        boolean isCirclePill = role == ROLE_CIRCLE_PILL && w <= Math.round(h * 1.80f);
+        boolean isCirclePill = role == ROLE_CIRCLE_PILL && w <= Math.round(h * 2.25f);
         if (isCirclePill) {
-            int size = Math.min(Math.min(w, h), Math.round(40.5f * density));
+            int size = Math.min(Math.min(w, h), Math.round(43.5f * density));
             if (size > 0) {
                 left += (w - size) / 2;
                 top += (h - size) / 2;
@@ -252,7 +252,7 @@ public final class CouiGlassKeyDrawable extends Drawable {
                 h = size;
             }
         } else if (role == ROLE_CIRCLE_PILL) {
-            int maxH = Math.round(42f * density);
+            int maxH = Math.round(44f * density);
             if (h > maxH) {
                 top += (h - maxH) / 2;
                 h = maxH;
@@ -405,8 +405,8 @@ public final class CouiGlassKeyDrawable extends Drawable {
         if (right > left && bottom > top) {
             int ow = right - left;
             int oh = bottom - top;
-            if (role == ROLE_CIRCLE_PILL && ow <= Math.round(oh * 1.80f)) {
-                int size = Math.min(Math.min(ow, oh), Math.round(40.5f * density));
+            if (role == ROLE_CIRCLE_PILL && ow <= Math.round(oh * 2.25f)) {
+                int size = Math.min(Math.min(ow, oh), Math.round(43.5f * density));
                 int cl = left + (ow - size) / 2;
                 int ct = top + (oh - size) / 2;
                 outline.setRoundRect(cl, ct, cl + size, ct + size, size * 0.5f);

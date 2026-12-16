@@ -360,7 +360,12 @@ public final class DampedSpringEngine implements Choreographer.FrameCallback {
             Map.Entry<View, KeyAnimState> entry = it.next();
             View view = entry.getKey();
             KeyAnimState st = entry.getValue();
-            if (view == null || !view.isAttachedToWindow()) {
+            if (view == null || !view.isAttachedToWindow() || view.getVisibility() != View.VISIBLE) {
+                if (view != null) {
+                    view.setScaleX(1f);
+                    view.setScaleY(1f);
+                    clearDrawables(view);
+                }
                 it.remove();
                 continue;
             }

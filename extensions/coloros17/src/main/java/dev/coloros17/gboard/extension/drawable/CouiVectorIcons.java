@@ -123,7 +123,7 @@ public final class CouiVectorIcons {
             if (bw <= 2 || bh <= 2) return;
 
             // Keep crisp uniform visual size centered inside whatever ImageView bounds Gboard provides
-            float size = Math.min(Math.min(bw, bh), intrinsicPx * 1.15f);
+            float size = Math.min(Math.min(bw, bh), intrinsicPx * 1.25f);
             float scale = size / 24f;
             float ox = b.left + (bw - size) * 0.5f;
             float oy = b.top + (bh - size) * 0.5f;

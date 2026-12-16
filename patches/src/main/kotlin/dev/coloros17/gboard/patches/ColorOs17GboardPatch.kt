@@ -20,6 +20,8 @@ private const val SILK_RECT_POPUP_VIEW_CLASS =
     "Lcom/google/android/libraries/inputmethod/popup/SilkRectangularPopupView;"
 private const val MATERIAL_RECT_POPUP_VIEW_CLASS =
     "Lcom/google/android/libraries/inputmethod/popup/MaterialRectangularPopupView;"
+private const val ACCESS_POINTS_PANEL_CLASS =
+    "Lcom/google/android/libraries/inputmethod/accesspoint/widget/AccessPointsPanelV2;"
 
 private const val KEYBOARD_RUNTIME =
     "Ldev/coloros17/gboard/extension/runtime/ColorOs17KeyboardRuntime;"
@@ -130,6 +132,29 @@ val colorOs17UiPatch = patch(
                 hookBeforeSuper = false,
             )
         }
+
+        // 4. AccessPointsPanelV2 hooks (Toolbox overflow menu: Settings, Sticker, GIF, Theme, One-handed, Text editing)
+        val panelClass = mutableClassDefBy(ACCESS_POINTS_PANEL_CLASS)
+        hookOrAddOverride(
+            targetClass = panelClass,
+            methodName = "onAttachedToWindow",
+            parameterTypes = emptyList(),
+            accessFlags = AccessFlags.PROTECTED.value,
+            registerCount = 1,
+            superCall = { superType -> "invoke-super {p0}, $superType->onAttachedToWindow()V" },
+            hookInvocation = "invoke-static {p0}, $KEYBOARD_RUNTIME->onAccessPointsPanelAttached(Landroid/view/View;)V",
+            hookBeforeSuper = false,
+        )
+        hookOrAddOverride(
+            targetClass = panelClass,
+            methodName = "onVisibilityChanged",
+            parameterTypes = listOf("Landroid/view/View;", "I"),
+            accessFlags = AccessFlags.PROTECTED.value,
+            registerCount = 3,
+            superCall = { superType -> "invoke-super {p0, p1, p2}, $superType->onVisibilityChanged(Landroid/view/View;I)V" },
+            hookInvocation = "invoke-static {p0, p2}, $KEYBOARD_RUNTIME->onAccessPointsPanelVisibilityChanged(Landroid/view/View;I)V",
+            hookBeforeSuper = false,
+        )
     }
 }
 

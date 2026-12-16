@@ -70,6 +70,7 @@ public final class ColorOs17Prefs {
     public static final String KEY_OPPO_FONT = "oppo_font_enabled";
     public static final String KEY_RIGHT_ALIGN_TOOLBAR = "right_align_toolbar";
     public static final String KEY_SIDE_PADDING_DP = "side_padding_dp";
+    public static final String KEY_FONT_SCALE_PCT = "key_font_scale_pct";
 
     public static final int DEFAULT_BLUR_RADIUS = 56;
     public static final int DEFAULT_PANEL_OPACITY_AUTO = -1;
@@ -79,6 +80,7 @@ public final class ColorOs17Prefs {
     public static final int DEFAULT_CONTOUR_INTENSITY = 80;
     public static final int DEFAULT_CUSTOM_ENTER_COLOR = 0xFFFF2E93;
     public static final int DEFAULT_SIDE_PADDING_DP = 5;
+    public static final int DEFAULT_FONT_SCALE_PCT = 100;
 
     private static final AtomicInteger VERSION = new AtomicInteger(1);
     private static volatile Config cachedConfig;
@@ -202,7 +204,8 @@ public final class ColorOs17Prefs {
                 true,
                 true,
                 true,
-                DEFAULT_SIDE_PADDING_DP
+                DEFAULT_SIDE_PADDING_DP,
+                DEFAULT_FONT_SCALE_PCT
         );
 
         public final int version;
@@ -236,6 +239,7 @@ public final class ColorOs17Prefs {
         public final boolean oppoFontEnabled;
         public final boolean rightAlignToolbar;
         public final int sidePaddingDp;
+        public final int keyFontScalePct;
 
         public Config(
                 int version,
@@ -268,7 +272,8 @@ public final class ColorOs17Prefs {
                 boolean spacebarWaveformEnabled,
                 boolean oppoFontEnabled,
                 boolean rightAlignToolbar,
-                int sidePaddingDp) {
+                int sidePaddingDp,
+                int keyFontScalePct) {
             this.version = version;
             this.enabled = enabled;
             this.visualTier = visualTier;
@@ -300,6 +305,7 @@ public final class ColorOs17Prefs {
             this.oppoFontEnabled = oppoFontEnabled;
             this.rightAlignToolbar = rightAlignToolbar;
             this.sidePaddingDp = sidePaddingDp;
+            this.keyFontScalePct = keyFontScalePct;
         }
 
         public static Config from(SharedPreferences sp, int version) {
@@ -341,7 +347,8 @@ public final class ColorOs17Prefs {
                     sp.getBoolean(KEY_SPACEBAR_WAVEFORM, true),
                     sp.getBoolean(KEY_OPPO_FONT, true),
                     sp.getBoolean(KEY_RIGHT_ALIGN_TOOLBAR, true),
-                    clamp(sp.getInt(KEY_SIDE_PADDING_DP, DEFAULT_SIDE_PADDING_DP), 0, 24)
+                    clamp(sp.getInt(KEY_SIDE_PADDING_DP, DEFAULT_SIDE_PADDING_DP), 0, 24),
+                    clamp(sp.getInt(KEY_FONT_SCALE_PCT, DEFAULT_FONT_SCALE_PCT), 80, 130)
             );
         }
 
