@@ -69,6 +69,15 @@ val colorOs17UiPatch = patch(
             hookInvocation = "invoke-static {p0, p1}, $KEYBOARD_RUNTIME->onInputViewWindowVisibilityChanged(Landroid/view/View;I)V",
             hookBeforeSuper = false,
         )
+        hookOrAddBooleanOverride(
+            targetClass = inputView,
+            methodName = "dispatchTouchEvent",
+            parameterTypes = listOf("Landroid/view/MotionEvent;"),
+            accessFlags = AccessFlags.PUBLIC.value,
+            registerCount = 3,
+            superCall = { superType -> "invoke-super {p0, p1}, $superType->dispatchTouchEvent(Landroid/view/MotionEvent;)Z" },
+            hookInvocation = "invoke-static {p0, p1}, $MOTION_RUNTIME->onInputViewTouchEvent(Landroid/view/View;Landroid/view/MotionEvent;)V",
+        )
 
         // 2. SoftKeyView touch & press hooks (120fps spring squeeze, AGSL fingertip spotlight, O-Haptics 490)
         val softKeyView = mutableClassDefBy(SOFT_KEY_VIEW_CLASS)
@@ -157,6 +166,52 @@ private fun hookOrAddOverride(
         methodName,
         parameterTypes.map { ImmutableMethodParameter(it, emptySet(), null) },
         "V",
+        accessFlags,
+        emptySet(),
+        emptySet(),
+        ImmutableMethodImplementation(
+            registerCount,
+            emptyList(),
+            emptyList(),
+            emptyList(),
+        ),
+    ).toMutable()
+
+    method.addInstructions(0, body)
+    targetClass.methods.add(method)
+}
+
+private fun hookOrAddBooleanOverride(
+    targetClass: MutableClass,
+    methodName: String,
+    parameterTypes: List<String>,
+    accessFlags: Int,
+    registerCount: Int,
+    superCall: (String) -> String,
+    hookInvocation: String,
+) {
+    val existing = targetClass.methods.firstOrNull {
+        it.name == methodName && it.returnType == "Z" && it.parameterTypes.map { p -> p.toString() } == parameterTypes
+    }
+    if (existing != null) {
+        existing.addInstructions(0, hookInvocation)
+        return
+    }
+
+    val superType = targetClass.superclass
+        ?: error("Class ${targetClass.type} has no superclass")
+    val body = """
+        $hookInvocation
+        ${superCall(superType)}
+        move-result v0
+        return v0
+    """.trimIndent()
+
+    val method = ImmutableMethod(
+        targetClass.type,
+        methodName,
+        parameterTypes.map { ImmutableMethodParameter(it, emptySet(), null) },
+        "Z",
         accessFlags,
         emptySet(),
         emptySet(),

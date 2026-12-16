@@ -8,7 +8,10 @@ import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
+import android.graphics.RadialGradient;
 import android.graphics.Rect;
+import android.graphics.RectF;
+import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 
 import dev.coloros17.gboard.extension.shader.CouiContourShaderEngine;
@@ -16,9 +19,11 @@ import dev.coloros17.gboard.extension.shader.CouiSpotlightShader;
 
 /**
  * ColorOS 17 Frosted Glass Keycap / Pill Drawable.
- * - Uses pre-rendered LRU bitmap cache for 120fps zero-shader-overhead idle draws.
- * - Preserves original Gboard keycap visual insets so inter-key spacing stays pixel-exact.
- * - Supports live fingertip AGSL radial spotlight glow and contour rim boost on press!
+ * - Pre-rendered COUI-Kit AGSL contour & inner-glow LRU bitmap cache for 120fps idle draws.
+ * - Supports live fingertip AGSL radial spotlight bloom on press.
+ * - Supports Neighbor Key Proximity Glow: nearby keys illuminate with a directional edge catchlight
+ *   and soft ambient glow facing the pressed key!
+ * - Supports the signature ColorOS 17 7-bar audio waveform icon centered on the spacebar.
  */
 public final class CouiGlassKeyDrawable extends Drawable {
     public static final int ROLE_LETTER = 0;
@@ -28,6 +33,9 @@ public final class CouiGlassKeyDrawable extends Drawable {
     public static final int ROLE_CHIP = 4;
     public static final int ROLE_POPUP = 5;
 
+    // Exact 7-bar ColorOS 17 / XiaoBu spacebar waveform bar heights (measured from reference 6x zoom)
+    private static final float[] WAVEFORM_RATIOS = {0.18f, 0.50f, 1.00f, 0.68f, 0.30f, 0.50f, 0.18f};
+
     private final Drawable original;
     private final int role;
     private final float density;
@@ -36,6 +44,10 @@ public final class CouiGlassKeyDrawable extends Drawable {
     private final boolean hasPadding;
     private final Paint bitmapPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint pressWashPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint neighborFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint neighborRimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint waveformPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF waveBarRect = new RectF();
 
     private int fillArgb;
     private int activatedFillArgb;
@@ -45,6 +57,7 @@ public final class CouiGlassKeyDrawable extends Drawable {
     private boolean dark;
     private int shadowColor;
     private int configVersion;
+    private boolean showSpacebarWaveform;
 
     private boolean isActivated;
     private boolean isPressed;
@@ -52,6 +65,13 @@ public final class CouiGlassKeyDrawable extends Drawable {
     private float spotlightRadiusPx;
     private float hotspotX = -1f;
     private float hotspotY = -1f;
+
+    // Neighbor proximity illumination state (light cast from an adjacent pressed key)
+    private float neighborGlowProgress;
+    private float neighborLightX;
+    private float neighborLightY;
+    private float neighborRadiusPx;
+
     private Path clipPath;
     private int clipW = -1;
     private int clipH = -1;
@@ -74,6 +94,7 @@ public final class CouiGlassKeyDrawable extends Drawable {
             this.padding.set(originalPadding);
         }
         this.hasPadding = hasOriginalPadding;
+        neighborRimPaint.setStyle(Paint.Style.STROKE);
     }
 
     public Drawable getOriginal() {
@@ -93,6 +114,20 @@ public final class CouiGlassKeyDrawable extends Drawable {
             boolean dark,
             int shadowColor,
             int configVersion) {
+        updateStyle(fillArgb, activatedFillArgb, cornerRadiusPx, lineAlpha, innerGlowAlpha,
+                dark, shadowColor, false, configVersion);
+    }
+
+    public void updateStyle(
+            int fillArgb,
+            int activatedFillArgb,
+            float cornerRadiusPx,
+            float lineAlpha,
+            float innerGlowAlpha,
+            boolean dark,
+            int shadowColor,
+            boolean showSpacebarWaveform,
+            int configVersion) {
         if (this.fillArgb == fillArgb
                 && this.activatedFillArgb == activatedFillArgb
                 && Math.abs(this.cornerRadiusPx - cornerRadiusPx) < 0.25f
@@ -100,6 +135,7 @@ public final class CouiGlassKeyDrawable extends Drawable {
                 && Math.abs(this.innerGlowAlpha - innerGlowAlpha) < 0.005f
                 && this.dark == dark
                 && this.shadowColor == shadowColor
+                && this.showSpacebarWaveform == showSpacebarWaveform
                 && this.configVersion == configVersion) {
             return;
         }
@@ -110,6 +146,7 @@ public final class CouiGlassKeyDrawable extends Drawable {
         this.innerGlowAlpha = innerGlowAlpha;
         this.dark = dark;
         this.shadowColor = shadowColor;
+        this.showSpacebarWaveform = showSpacebarWaveform;
         this.configVersion = configVersion;
         clipW = -1;
         invalidateSelf();
@@ -123,6 +160,32 @@ public final class CouiGlassKeyDrawable extends Drawable {
         this.spotlightProgress = progress;
         this.spotlightRadiusPx = radiusPx;
         invalidateSelf();
+    }
+
+    public void setNeighborGlowState(float progress, float localLightX, float localLightY, float radiusPx) {
+        if (progress <= 0.002f && this.neighborGlowProgress <= 0.002f) {
+            return;
+        }
+        if (Math.abs(this.neighborGlowProgress - progress) < 0.003f
+                && Math.abs(this.neighborLightX - localLightX) < 1.5f
+                && Math.abs(this.neighborLightY - localLightY) < 1.5f) {
+            return;
+        }
+        this.neighborGlowProgress = Math.max(0f, Math.min(1f, progress));
+        this.neighborLightX = localLightX;
+        this.neighborLightY = localLightY;
+        this.neighborRadiusPx = radiusPx;
+        invalidateSelf();
+    }
+
+    public void clearDynamicEffects() {
+        boolean dirty = spotlightProgress > 0f || neighborGlowProgress > 0f || isPressed;
+        spotlightProgress = 0f;
+        neighborGlowProgress = 0f;
+        isPressed = false;
+        if (dirty) {
+            invalidateSelf();
+        }
     }
 
     public void setHotspotCoords(float x, float y) {
@@ -174,21 +237,31 @@ public final class CouiGlassKeyDrawable extends Drawable {
         int h = bottom - top;
         if (w <= 1 || h <= 1) return;
 
-        // Keep toolbar circular glass pills uniform & truly circular across all 5 toolbar items
-        if (role == ROLE_CIRCLE_PILL) {
-            int size = Math.min(Math.min(w, h), Math.round(36f * density));
+        // Uniform 39dp ColorOS 17 circular glass pills for icon toolbar buttons (matches reference 1:1),
+        // while wide chips (e.g. Undo pill) stay clean rounded capsules!
+        boolean isCirclePill = role == ROLE_CIRCLE_PILL && w <= Math.round(h * 1.45f);
+        if (isCirclePill) {
+            int size = Math.min(Math.min(w, h), Math.round(39f * density));
             if (size > 0) {
                 left += (w - size) / 2;
                 top += (h - size) / 2;
                 w = size;
                 h = size;
             }
+        } else if (role == ROLE_CIRCLE_PILL || role == ROLE_CHIP) {
+            int maxH = Math.round(38f * density);
+            if (h > maxH) {
+                top += (h - maxH) / 2;
+                h = maxH;
+            }
         }
 
-        int style = (role == ROLE_CIRCLE_PILL)
+        int style = isCirclePill
                 ? CouiContourShaderEngine.STYLE_CIRCLE
                 : (role == ROLE_POPUP ? CouiContourShaderEngine.STYLE_POPUP : CouiContourShaderEngine.STYLE_KEY);
-        float effRadius = (role == ROLE_CIRCLE_PILL) ? Math.min(w, h) * 0.5f : cornerRadiusPx;
+        float effRadius = (isCirclePill || role == ROLE_CIRCLE_PILL)
+                ? Math.min(w, h) * 0.5f
+                : cornerRadiusPx;
         int baseFill = (isActivated && activatedFillArgb != 0) ? activatedFillArgb : fillArgb;
 
         Bitmap cached = CouiContourShaderEngine.getOrRenderCachedSurface(
@@ -206,17 +279,57 @@ public final class CouiGlassKeyDrawable extends Drawable {
                         lineAlpha, innerGlowAlpha, dark, shadowColor);
             }
 
-            float pressIntensity = Math.max(spotlightProgress, isPressed ? 0.55f : 0f);
+            // Neighbor proximity illumination: adjacent keys catch soft optical glow & bright rim
+            // on the side facing the pressed key!
+            if (neighborGlowProgress > 0.004f && neighborRadiusPx > 1f) {
+                ensureClipPath(w, h, effRadius);
+                float lx = neighborLightX - left;
+                float ly = neighborLightY - top;
+                float r = neighborRadiusPx;
+                int glowRgb = dark ? 0xFFFFFF : 0xFFFFFF;
+                int fillAlpha = Math.round(neighborGlowProgress * (dark ? 54f : 72f));
+                int rimAlpha = Math.round(neighborGlowProgress * (dark ? 155f : 190f));
+
+                if (fillAlpha > 1) {
+                    neighborFillPaint.setShader(new RadialGradient(
+                            lx, ly, r,
+                            new int[]{
+                                    (fillAlpha << 24) | glowRgb,
+                                    ((fillAlpha / 3) << 24) | glowRgb,
+                                    Color.TRANSPARENT
+                            },
+                            new float[]{0f, 0.52f, 1f},
+                            Shader.TileMode.CLAMP));
+                    canvas.drawPath(clipPath, neighborFillPaint);
+                }
+                if (rimAlpha > 2) {
+                    neighborRimPaint.setStrokeWidth(Math.max(1.5f, 1.35f * density));
+                    neighborRimPaint.setShader(new RadialGradient(
+                            lx, ly, r * 0.92f,
+                            new int[]{
+                                    (rimAlpha << 24) | glowRgb,
+                                    ((rimAlpha / 3) << 24) | glowRgb,
+                                    Color.TRANSPARENT
+                            },
+                            new float[]{0f, 0.55f, 1f},
+                            Shader.TileMode.CLAMP));
+                    int clipSaved = canvas.save();
+                    canvas.clipPath(clipPath);
+                    canvas.drawPath(clipPath, neighborRimPaint);
+                    canvas.restoreToCount(clipSaved);
+                }
+            }
+
+            // Active press wash + AGSL fingertip radial spotlight bloom
+            float pressIntensity = Math.max(spotlightProgress, isPressed ? 0.48f : 0f);
             if (pressIntensity > 0.005f) {
                 ensureClipPath(w, h, effRadius);
-                // Subtle luminous press wash so quick taps always feel immediately responsive
-                int washAlpha = Math.round(pressIntensity * (dark ? 44f : 22f));
+                int washAlpha = Math.round(pressIntensity * (dark ? 40f : 20f));
                 pressWashPaint.setColor(dark
                         ? Color.argb(washAlpha, 255, 255, 255)
                         : Color.argb(washAlpha, 0, 0, 0));
                 canvas.drawPath(clipPath, pressWashPaint);
 
-                // Fingertip AGSL radial spotlight bloom
                 if (spotlightProgress > 0.005f && spotlightRadiusPx > 1f) {
                     float hx = (hotspotX >= 0f) ? (hotspotX - left) : (w * 0.5f);
                     float hy = (hotspotY >= 0f) ? (hotspotY - top) : (h * 0.5f);
@@ -228,10 +341,33 @@ public final class CouiGlassKeyDrawable extends Drawable {
                             dark, dark ? Color.WHITE : 0xFFE6EEFF);
                 }
             }
+
+            // Signature ColorOS 17 / XiaoBu 7-bar audio waveform icon centered on spacebar
+            if (role == ROLE_SPACE && showSpacebarWaveform && w > 40 && h > 20) {
+                drawSpacebarWaveform(canvas, w, h);
+            }
         } catch (Throwable ignored) {
             // Never escape View draw traversal
         } finally {
             canvas.restoreToCount(saved);
+        }
+    }
+
+    private void drawSpacebarWaveform(Canvas canvas, int w, int h) {
+        waveformPaint.setColor(dark ? 0xDEFFFFFF : 0xB8000000);
+        float barW = Math.max(2f, 2.15f * density);
+        float step = 4.05f * density;
+        float maxBarH = Math.min(h * 0.52f, 17.5f * density);
+        float totalW = step * (WAVEFORM_RATIOS.length - 1);
+        float startX = (w - totalW) * 0.5f;
+        float cy = h * 0.5f;
+        float capR = barW * 0.5f;
+
+        for (int i = 0; i < WAVEFORM_RATIOS.length; i++) {
+            float bh = Math.max(barW, maxBarH * WAVEFORM_RATIOS[i]);
+            float cx = startX + i * step;
+            waveBarRect.set(cx - capR, cy - bh * 0.5f, cx + capR, cy + bh * 0.5f);
+            canvas.drawRoundRect(waveBarRect, capR, capR, waveformPaint);
         }
     }
 
@@ -263,13 +399,15 @@ public final class CouiGlassKeyDrawable extends Drawable {
         if (right > left && bottom > top) {
             int ow = right - left;
             int oh = bottom - top;
-            if (role == ROLE_CIRCLE_PILL) {
-                int size = Math.min(Math.min(ow, oh), Math.round(36f * density));
+            if (role == ROLE_CIRCLE_PILL && ow <= Math.round(oh * 1.45f)) {
+                int size = Math.min(Math.min(ow, oh), Math.round(39f * density));
                 int cl = left + (ow - size) / 2;
                 int ct = top + (oh - size) / 2;
                 outline.setRoundRect(cl, ct, cl + size, ct + size, size * 0.5f);
             } else {
-                float r = Math.min(cornerRadiusPx, Math.min(ow, oh) * 0.5f);
+                float r = (role == ROLE_CIRCLE_PILL)
+                        ? Math.min(ow, oh) * 0.5f
+                        : Math.min(cornerRadiusPx, Math.min(ow, oh) * 0.5f);
                 outline.setRoundRect(left, top, right, bottom, r);
             }
         } else {

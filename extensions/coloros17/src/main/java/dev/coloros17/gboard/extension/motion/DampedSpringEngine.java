@@ -1,29 +1,47 @@
 package dev.coloros17.gboard.extension.motion;
 
+import android.graphics.drawable.Drawable;
+import android.os.SystemClock;
 import android.view.Choreographer;
 import android.view.View;
 import android.view.ViewGroup;
-import android.graphics.drawable.Drawable;
+import android.widget.ImageView;
 
 import java.lang.ref.WeakReference;
+import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
 import java.util.WeakHashMap;
 
 import dev.coloros17.gboard.extension.drawable.CouiActionKeyDrawable;
 import dev.coloros17.gboard.extension.drawable.CouiGlassKeyDrawable;
+import dev.coloros17.gboard.extension.runtime.ColorOs17KeyboardRuntime;
 import dev.coloros17.gboard.extension.theme.ColorOs17Prefs;
 
 /**
- * Single-Choreographer 120fps Damped Harmonic Spring Engine for ColorOS 17 key press physics.
- * Implements COUI-Kit's CouiPressMotion (area & aspect-ratio calibrated squeeze + elastic rebound)
- * and CouiSpotlight (snappy bloom + soft expanding glow decay) with zero idle CPU cost.
+ * Single-Choreographer 120fps Damped Harmonic Spring & Neighbor Proximity Light Engine.
+ * - Bulletproof stuck-key protection: never drops a pressed key until it settles at 1.0x / 0.0 glow,
+ *   checks View.isPressed() on every frame, and force-releases all keys on InputView ACTION_UP/CANCEL.
+ * - Neighbor Key Proximity Glow: pressing any key casts a directional optical rim & ambient glow onto
+ *   nearby keys within ~155 dp, blooming and decaying smoothly at 120 fps.
  */
 public final class DampedSpringEngine implements Choreographer.FrameCallback {
     private static final DampedSpringEngine INSTANCE = new DampedSpringEngine();
 
     private final WeakHashMap<View, KeyAnimState> activeKeys = new WeakHashMap<>();
+    private final List<View> neighborScratch = new ArrayList<>(16);
+    private final int[] locScratch = new int[2];
+    private final int[] keyLocScratch = new int[2];
+
     private boolean frameScheduled;
     private long lastFrameNanos;
+    private int lastSpringStrength = ColorOs17Prefs.SPRING_NORMAL;
+
+    // Last known live pointer coordinates in screen space (updated by InputView.dispatchTouchEvent)
+    private float lastTouchScreenX = Float.NaN;
+    private float lastTouchScreenY = Float.NaN;
+    private long lastTouchUpdateMs;
 
     private DampedSpringEngine() {
     }
@@ -32,16 +50,91 @@ public final class DampedSpringEngine implements Choreographer.FrameCallback {
         return INSTANCE;
     }
 
+    public void updateLiveTouchScreenPos(float rawX, float rawY) {
+        this.lastTouchScreenX = rawX;
+        this.lastTouchScreenY = rawY;
+        this.lastTouchUpdateMs = SystemClock.uptimeMillis();
+    }
+
+    /**
+     * Releases any key still visually pressed down (called on InputView ACTION_UP / ACTION_CANCEL).
+     * Guarantees zero stuck keys even when Gboard cancels touch internally during fast typing or glide.
+     */
+    public void releaseAllPressed() {
+        if (activeKeys.isEmpty()) return;
+        boolean anyChanged = false;
+        for (Map.Entry<View, KeyAnimState> entry : activeKeys.entrySet()) {
+            View v = entry.getKey();
+            KeyAnimState st = entry.getValue();
+            if (st.pressed || st.scaleTarget < 0.999f || st.spotTarget > 0.001f || st.neighborTarget > 0.001f) {
+                beginRelease(st, lastSpringStrength);
+                anyChanged = true;
+            }
+            if (v != null && st.neighborTarget > 0.001f) {
+                st.neighborTarget = 0f;
+                st.neighborResponse = 0.34f;
+                st.neighborActive = true;
+                anyChanged = true;
+            }
+        }
+        if (anyChanged) {
+            scheduleFrameIfNeeded();
+        }
+    }
+
+    /**
+     * Immediately resets all keys to 1.0x scale and zero glow (called on keyboard hide / detach).
+     */
+    public void resetAll() {
+        if (activeKeys.isEmpty()) return;
+        for (Map.Entry<View, KeyAnimState> entry : activeKeys.entrySet()) {
+            View v = entry.getKey();
+            if (v != null) {
+                v.setScaleX(1.0f);
+                v.setScaleY(1.0f);
+                clearDrawables(v);
+            }
+        }
+        activeKeys.clear();
+        if (frameScheduled) {
+            Choreographer.getInstance().removeFrameCallback(this);
+            frameScheduled = false;
+        }
+        lastFrameNanos = 0L;
+    }
+
     public void onKeyPress(
             View keyView,
             boolean pressed,
             boolean enableSpring,
             boolean enableSpotlight,
+            boolean enableNeighborGlow,
             int springStrength) {
         if (keyView == null) return;
+        this.lastSpringStrength = springStrength;
+
+        // Release any stale other keys that are no longer actually pressed (multi-tap / swipe safety)
+        if (pressed && !activeKeys.isEmpty()) {
+            for (Map.Entry<View, KeyAnimState> entry : activeKeys.entrySet()) {
+                View other = entry.getKey();
+                KeyAnimState ost = entry.getValue();
+                if (other != null && other != keyView && ost.pressed && !other.isPressed()) {
+                    beginRelease(ost, springStrength);
+                }
+            }
+        }
+
         KeyAnimState state = activeKeys.get(keyView);
         if (state == null) {
-            if (!pressed) return;
+            if (!pressed) {
+                // Ensure view isn't left slightly scaled even if somehow untracked
+                if (keyView.getScaleX() != 1f || keyView.getScaleY() != 1f) {
+                    keyView.setScaleX(1f);
+                    keyView.setScaleY(1f);
+                }
+                clearDrawables(keyView);
+                return;
+            }
             state = new KeyAnimState(keyView);
             activeKeys.put(keyView, state);
         }
@@ -50,20 +143,24 @@ public final class DampedSpringEngine implements Choreographer.FrameCallback {
         int h = keyView.getHeight();
         float density = keyView.getResources().getDisplayMetrics().density;
 
+        state.pressed = pressed;
+        if (pressed) {
+            state.pressStartMs = SystemClock.uptimeMillis();
+        }
+
         if (enableSpring && w > 0 && h > 0) {
             keyView.setPivotX(w * 0.5f);
             keyView.setPivotY(h * 0.5f);
             if (pressed) {
-                float targetScale = computeCouiPressTargetScale(w, h, density, springStrength);
-                state.scaleTarget = targetScale;
-                state.scaleResponse = 0.16f;
+                state.scaleTarget = computeCouiPressTargetScale(w, h, density, springStrength);
+                state.scaleResponse = 0.15f;
                 state.scaleBounce = 0.0f;
                 state.springActive = true;
             } else {
                 state.scaleTarget = 1.0f;
-                state.scaleResponse = springStrength == ColorOs17Prefs.SPRING_BOUNCY ? 0.36f : 0.30f;
-                state.scaleBounce = springStrength == ColorOs17Prefs.SPRING_SUBTLE ? 0.20f
-                        : (springStrength == ColorOs17Prefs.SPRING_BOUNCY ? 0.48f : 0.35f);
+                state.scaleResponse = springStrength == ColorOs17Prefs.SPRING_BOUNCY ? 0.34f : 0.28f;
+                state.scaleBounce = springStrength == ColorOs17Prefs.SPRING_SUBTLE ? 0.18f
+                        : (springStrength == ColorOs17Prefs.SPRING_BOUNCY ? 0.44f : 0.30f);
                 state.springActive = true;
             }
         } else {
@@ -79,12 +176,12 @@ public final class DampedSpringEngine implements Choreographer.FrameCallback {
             state.maxDim = Math.max(w, h);
             if (pressed) {
                 state.spotTarget = 1.0f;
-                state.spotResponse = 0.14f;
+                state.spotResponse = 0.13f;
                 state.spotExtinguishing = false;
                 state.spotActive = true;
             } else {
                 state.spotTarget = 0.0f;
-                state.spotResponse = 0.36f;
+                state.spotResponse = 0.34f;
                 state.spotExtinguishing = true;
                 state.spotActive = true;
             }
@@ -95,7 +192,112 @@ public final class DampedSpringEngine implements Choreographer.FrameCallback {
             applySpotlightToKeyDrawables(keyView, 0f, 0f);
         }
 
+        // Neighbor proximity glow: cast light onto nearby keys when this key is pressed!
+        if (enableNeighborGlow && w > 0 && h > 0) {
+            if (pressed) {
+                triggerNeighborGlow(keyView, w, h, density);
+            } else {
+                releaseNeighborGlows();
+            }
+        }
+
         scheduleFrameIfNeeded();
+    }
+
+    private void triggerNeighborGlow(View pressedKey, int w, int h, float density) {
+        pressedKey.getLocationOnScreen(keyLocScratch);
+        float centerX = keyLocScratch[0] + w * 0.5f;
+        float centerY = keyLocScratch[1] + h * 0.5f;
+
+        // Use exact live finger touch point if recent and within this key; otherwise key center
+        float lightScreenX = centerX;
+        float lightScreenY = centerY;
+        if (!Float.isNaN(lastTouchScreenX)
+                && SystemClock.uptimeMillis() - lastTouchUpdateMs < 250L
+                && Math.abs(lastTouchScreenX - centerX) <= w * 0.85f
+                && Math.abs(lastTouchScreenY - centerY) <= h * 0.85f) {
+            lightScreenX = lastTouchScreenX;
+            lightScreenY = lastTouchScreenY;
+        }
+
+        float radiusPx = 158f * density;
+        neighborScratch.clear();
+        ColorOs17KeyboardRuntime.collectNeighborKeyViews(
+                pressedKey, lightScreenX, lightScreenY, radiusPx, neighborScratch);
+
+        // Fade any previous neighbors that aren't in the new neighborhood
+        for (Map.Entry<View, KeyAnimState> entry : activeKeys.entrySet()) {
+            KeyAnimState ost = entry.getValue();
+            if (ost.neighborTarget > 0f && !neighborScratch.contains(entry.getKey())) {
+                ost.neighborTarget = 0f;
+                ost.neighborResponse = 0.30f;
+                ost.neighborActive = true;
+            }
+        }
+
+        for (int i = 0, n = neighborScratch.size(); i < n; i++) {
+            View neighbor = neighborScratch.get(i);
+            if (neighbor == null || neighbor == pressedKey || !neighbor.isAttachedToWindow()) continue;
+            neighbor.getLocationOnScreen(locScratch);
+            int nw = neighbor.getWidth();
+            int nh = neighbor.getHeight();
+            if (nw <= 0 || nh <= 0) continue;
+
+            float ncx = locScratch[0] + nw * 0.5f;
+            float ncy = locScratch[1] + nh * 0.5f;
+            float dx = ncx - lightScreenX;
+            float dy = ncy - lightScreenY;
+            float dist = (float) Math.hypot(dx, dy);
+            if (dist >= radiusPx) continue;
+
+            float proximity = clamp01(1f - dist / radiusPx);
+            float target = (float) Math.pow(proximity, 1.15) * 0.92f;
+            if (target < 0.06f) continue;
+
+            KeyAnimState nst = activeKeys.get(neighbor);
+            if (nst == null) {
+                nst = new KeyAnimState(neighbor);
+                activeKeys.put(neighbor, nst);
+            }
+            nst.neighborLightX = lightScreenX - locScratch[0];
+            nst.neighborLightY = lightScreenY - locScratch[1];
+            nst.neighborRadiusPx = radiusPx;
+            nst.neighborTarget = target;
+            nst.neighborResponse = 0.14f;
+            nst.neighborActive = true;
+        }
+        neighborScratch.clear();
+    }
+
+    private void releaseNeighborGlows() {
+        for (Map.Entry<View, KeyAnimState> entry : activeKeys.entrySet()) {
+            KeyAnimState st = entry.getValue();
+            if (st.neighborTarget > 0f || st.neighborValue > 0.002f) {
+                st.neighborTarget = 0f;
+                st.neighborResponse = 0.34f;
+                st.neighborActive = true;
+            }
+        }
+    }
+
+    private static void beginRelease(KeyAnimState st, int springStrength) {
+        st.pressed = false;
+        st.scaleTarget = 1.0f;
+        st.scaleResponse = springStrength == ColorOs17Prefs.SPRING_BOUNCY ? 0.34f : 0.28f;
+        st.scaleBounce = springStrength == ColorOs17Prefs.SPRING_SUBTLE ? 0.18f
+                : (springStrength == ColorOs17Prefs.SPRING_BOUNCY ? 0.44f : 0.30f);
+        st.springActive = true;
+
+        st.spotTarget = 0.0f;
+        st.spotResponse = 0.34f;
+        st.spotExtinguishing = true;
+        st.spotActive = true;
+
+        if (st.neighborTarget > 0f || st.neighborValue > 0.002f) {
+            st.neighborTarget = 0.0f;
+            st.neighborResponse = 0.34f;
+            st.neighborActive = true;
+        }
     }
 
     public void updateHotspot(View keyView, float x, float y) {
@@ -103,27 +305,21 @@ public final class DampedSpringEngine implements Choreographer.FrameCallback {
         propagateHotspot(keyView, x, y);
     }
 
-    /**
-     * Port of COUI-Kit's CouiPressMotion area & aspect-ratio scale calibration:
-     * Small letter keys compress slightly deeper (~0.90x); wider keys (spacebar/Enter)
-     * compress subtler (~0.94-0.96x) so typing feels physically weighted rather than mushy.
-     */
     private static float computeCouiPressTargetScale(int width, int height, float density, int strength) {
         float w = (float) width;
         float h = (float) height;
         float minArea = 24f * density * 24f * density;
         float maxArea = 150f * density * 150f * density;
         float areaProgress = clamp01((w * h - minArea) / Math.max(1f, maxArea - minArea));
-        // Cubic ease-out matching PathInterpolator(0, 0, 0, 1)
         float easedArea = 1f - (1f - areaProgress) * (1f - areaProgress) * (1f - areaProgress);
-        float areaScale = 0.88f + 0.09f * easedArea;
+        float areaScale = 0.89f + 0.08f * easedArea;
 
         float aspect = Math.max(w, h) / Math.max(1f, Math.min(w, h));
         float target;
         if (aspect > 2.0f) {
             float ap = clamp01((aspect - 2f) / 10f);
             float easedAspect = 1f - (1f - ap) * (1f - ap) * (1f - ap);
-            float aspectScale = 0.90f + 0.08f * easedAspect;
+            float aspectScale = 0.91f + 0.07f * easedAspect;
             target = (areaScale + aspectScale) * 0.5f;
         } else {
             target = areaScale;
@@ -133,9 +329,9 @@ public final class DampedSpringEngine implements Choreographer.FrameCallback {
         if (strength == ColorOs17Prefs.SPRING_SUBTLE) {
             delta *= 0.62f;
         } else if (strength == ColorOs17Prefs.SPRING_BOUNCY) {
-            delta *= 1.32f;
+            delta *= 1.30f;
         }
-        return Math.max(0.84f, Math.min(0.985f, 1f - delta));
+        return Math.max(0.85f, Math.min(0.985f, 1f - delta));
     }
 
     private void scheduleFrameIfNeeded() {
@@ -153,15 +349,22 @@ public final class DampedSpringEngine implements Choreographer.FrameCallback {
                 ? (1f / 120f)
                 : Math.min(0.033f, Math.max(0.002f, (frameTimeNanos - lastFrameNanos) / 1_000_000_000f));
         lastFrameNanos = frameTimeNanos;
+        long nowMs = SystemClock.uptimeMillis();
 
-        Iterator<java.util.Map.Entry<View, KeyAnimState>> it = activeKeys.entrySet().iterator();
+        Iterator<Map.Entry<View, KeyAnimState>> it = activeKeys.entrySet().iterator();
         while (it.hasNext()) {
-            java.util.Map.Entry<View, KeyAnimState> entry = it.next();
+            Map.Entry<View, KeyAnimState> entry = it.next();
             View view = entry.getKey();
             KeyAnimState st = entry.getValue();
             if (view == null || !view.isAttachedToWindow()) {
                 it.remove();
                 continue;
+            }
+
+            // Watchdog: if Gboard cleared pressed state internally without calling setPressed(false),
+            // detect it immediately on the very next frame and spring smoothly back to 1.0x!
+            if (st.pressed && !view.isPressed() && (nowMs - st.pressStartMs) > 24L) {
+                beginRelease(st, lastSpringStrength);
             }
 
             if (st.springActive) {
@@ -179,11 +382,25 @@ public final class DampedSpringEngine implements Choreographer.FrameCallback {
                 applySpotlightToKeyDrawables(view, st.spotValue, radius);
             }
 
-            if (!st.springActive && !st.spotActive) {
-                if (Math.abs(st.scaleValue - 1f) < 0.002f) {
-                    view.setScaleX(1f);
-                    view.setScaleY(1f);
-                }
+            if (st.neighborActive) {
+                stepNeighborGlow(st, dt);
+                applyNeighborGlowToKeyDrawables(
+                        view, st.neighborValue, st.neighborLightX, st.neighborLightY, st.neighborRadiusPx);
+            }
+
+            // ONLY remove a key once it is NOT pressed AND fully settled back at resting state (1.0x, 0 glow)!
+            boolean atRest = !st.pressed
+                    && !st.springActive
+                    && !st.spotActive
+                    && !st.neighborActive
+                    && Math.abs(st.scaleValue - 1f) < 0.003f
+                    && st.spotValue < 0.004f
+                    && st.neighborValue < 0.004f;
+            if (atRest) {
+                view.setScaleX(1f);
+                view.setScaleY(1f);
+                applySpotlightToKeyDrawables(view, 0f, 0f);
+                applyNeighborGlowToKeyDrawables(view, 0f, 0f, 0f, 0f);
                 it.remove();
             }
         }
@@ -195,7 +412,6 @@ public final class DampedSpringEngine implements Choreographer.FrameCallback {
     }
 
     private static void stepSpring(KeyAnimState st, float dt) {
-        // Sub-step twice for unconditional stability even at 60Hz refresh rates
         float subDt = dt * 0.5f;
         float omega = (float) (2.0 * Math.PI / Math.max(0.05f, st.scaleResponse));
         float stiffness = omega * omega;
@@ -220,7 +436,7 @@ public final class DampedSpringEngine implements Choreographer.FrameCallback {
         float subDt = dt * 0.5f;
         float omega = (float) (2.0 * Math.PI / Math.max(0.05f, st.spotResponse));
         float stiffness = omega * omega;
-        float damping = 2f * omega; // critically damped
+        float damping = 2f * omega;
 
         for (int i = 0; i < 2; i++) {
             float disp = st.spotValue - st.spotTarget;
@@ -237,23 +453,64 @@ public final class DampedSpringEngine implements Choreographer.FrameCallback {
         }
     }
 
+    private static void stepNeighborGlow(KeyAnimState st, float dt) {
+        float subDt = dt * 0.5f;
+        float omega = (float) (2.0 * Math.PI / Math.max(0.05f, st.neighborResponse));
+        float stiffness = omega * omega;
+        float damping = 2f * omega;
+
+        for (int i = 0; i < 2; i++) {
+            float disp = st.neighborValue - st.neighborTarget;
+            float accel = -stiffness * disp - damping * st.neighborVelocity;
+            st.neighborVelocity += accel * subDt;
+            st.neighborValue = clamp01(st.neighborValue + st.neighborVelocity * subDt);
+        }
+
+        if (Math.abs(st.neighborValue - st.neighborTarget) < 0.004f
+                && Math.abs(st.neighborVelocity) < 0.02f) {
+            st.neighborValue = st.neighborTarget;
+            st.neighborVelocity = 0f;
+            st.neighborActive = false;
+        }
+    }
+
+    private static void clearDrawables(View root) {
+        clearDrawable(root.getBackground());
+        if (root instanceof ImageView img) clearDrawable(img.getDrawable());
+        if (root instanceof ViewGroup group) {
+            for (int i = 0, c = group.getChildCount(); i < c; i++) {
+                View child = group.getChildAt(i);
+                clearDrawable(child.getBackground());
+                if (child instanceof ImageView img) clearDrawable(img.getDrawable());
+            }
+        }
+    }
+
+    private static void clearDrawable(Drawable d) {
+        if (d instanceof CouiGlassKeyDrawable glass) {
+            glass.clearDynamicEffects();
+        } else if (d instanceof CouiActionKeyDrawable action) {
+            action.clearDynamicEffects();
+        }
+    }
+
     private static void applySpotlightToKeyDrawables(View root, float progress, float radiusPx) {
         updateDrawableSpotlight(root.getBackground(), progress, radiusPx);
-        if (root instanceof android.widget.ImageView img) {
+        if (root instanceof ImageView img) {
             updateDrawableSpotlight(img.getDrawable(), progress, radiusPx);
         }
         if (root instanceof ViewGroup group) {
             for (int i = 0, count = group.getChildCount(); i < count; i++) {
                 View child = group.getChildAt(i);
                 updateDrawableSpotlight(child.getBackground(), progress, radiusPx);
-                if (child instanceof android.widget.ImageView img) {
+                if (child instanceof ImageView img) {
                     updateDrawableSpotlight(img.getDrawable(), progress, radiusPx);
                 }
                 if (child instanceof ViewGroup subGroup) {
                     for (int j = 0, sc = subGroup.getChildCount(); j < sc; j++) {
                         View grand = subGroup.getChildAt(j);
                         updateDrawableSpotlight(grand.getBackground(), progress, radiusPx);
-                        if (grand instanceof android.widget.ImageView img2) {
+                        if (grand instanceof ImageView img2) {
                             updateDrawableSpotlight(img2.getDrawable(), progress, radiusPx);
                         }
                     }
@@ -270,6 +527,42 @@ public final class DampedSpringEngine implements Choreographer.FrameCallback {
         }
     }
 
+    private static void applyNeighborGlowToKeyDrawables(
+            View root,
+            float progress,
+            float localLightX,
+            float localLightY,
+            float radiusPx) {
+        updateDrawableNeighbor(root.getBackground(), progress, localLightX, localLightY, radiusPx);
+        if (root instanceof ImageView img) {
+            updateDrawableNeighbor(img.getDrawable(), progress, localLightX, localLightY, radiusPx);
+        }
+        if (root instanceof ViewGroup group) {
+            for (int i = 0, count = group.getChildCount(); i < count; i++) {
+                View child = group.getChildAt(i);
+                float cx = localLightX - child.getLeft();
+                float cy = localLightY - child.getTop();
+                updateDrawableNeighbor(child.getBackground(), progress, cx, cy, radiusPx);
+                if (child instanceof ImageView img) {
+                    updateDrawableNeighbor(img.getDrawable(), progress, cx, cy, radiusPx);
+                }
+            }
+        }
+    }
+
+    private static void updateDrawableNeighbor(
+            Drawable d,
+            float progress,
+            float lx,
+            float ly,
+            float radiusPx) {
+        if (d instanceof CouiGlassKeyDrawable glass) {
+            glass.setNeighborGlowState(progress, lx, ly, radiusPx);
+        } else if (d instanceof CouiActionKeyDrawable action) {
+            action.setNeighborGlowState(progress, lx, ly, radiusPx);
+        }
+    }
+
     private static void propagateHotspot(View root, float x, float y) {
         setDrawableHotspot(root.getBackground(), x, y);
         if (root instanceof ViewGroup group) {
@@ -278,7 +571,7 @@ public final class DampedSpringEngine implements Choreographer.FrameCallback {
                 float cx = x - child.getLeft();
                 float cy = y - child.getTop();
                 setDrawableHotspot(child.getBackground(), cx, cy);
-                if (child instanceof android.widget.ImageView img) {
+                if (child instanceof ImageView img) {
                     setDrawableHotspot(img.getDrawable(), cx, cy);
                 }
                 if (child instanceof ViewGroup subGroup) {
@@ -287,7 +580,7 @@ public final class DampedSpringEngine implements Choreographer.FrameCallback {
                         float gx = cx - grand.getLeft();
                         float gy = cy - grand.getTop();
                         setDrawableHotspot(grand.getBackground(), gx, gy);
-                        if (grand instanceof android.widget.ImageView img2) {
+                        if (grand instanceof ImageView img2) {
                             setDrawableHotspot(img2.getDrawable(), gx, gy);
                         }
                     }
@@ -310,20 +603,32 @@ public final class DampedSpringEngine implements Choreographer.FrameCallback {
 
     private static final class KeyAnimState {
         final WeakReference<View> view;
+        boolean pressed;
+        long pressStartMs;
+
         float scaleValue = 1.0f;
         float scaleVelocity = 0.0f;
         float scaleTarget = 1.0f;
-        float scaleResponse = 0.16f;
+        float scaleResponse = 0.15f;
         float scaleBounce = 0.0f;
         boolean springActive;
 
         float spotValue = 0.0f;
         float spotVelocity = 0.0f;
         float spotTarget = 0.0f;
-        float spotResponse = 0.14f;
+        float spotResponse = 0.13f;
         boolean spotExtinguishing;
         boolean spotActive;
         float maxDim = 96f;
+
+        float neighborValue = 0.0f;
+        float neighborVelocity = 0.0f;
+        float neighborTarget = 0.0f;
+        float neighborResponse = 0.14f;
+        float neighborLightX;
+        float neighborLightY;
+        float neighborRadiusPx;
+        boolean neighborActive;
 
         KeyAnimState(View view) {
             this.view = new WeakReference<>(view);

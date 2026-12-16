@@ -30,6 +30,7 @@ public final class CouiActionKeyDrawable extends Drawable {
     private final Paint bitmapPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint causticPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pressWashPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint neighborRimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private int accentColor;
     private float cornerRadiusPx;
@@ -43,6 +44,10 @@ public final class CouiActionKeyDrawable extends Drawable {
     private float spotlightRadiusPx;
     private float hotspotX = -1f;
     private float hotspotY = -1f;
+    private float neighborGlowProgress;
+    private float neighborLightX;
+    private float neighborLightY;
+    private float neighborRadiusPx;
     private Path clipPath;
     private int clipW = -1;
     private int clipH = -1;
@@ -59,6 +64,7 @@ public final class CouiActionKeyDrawable extends Drawable {
         if (visualInset != null) this.inset.set(visualInset);
         if (originalPadding != null) this.padding.set(originalPadding);
         this.hasPadding = hasOriginalPadding;
+        neighborRimPaint.setStyle(Paint.Style.STROKE);
     }
 
     public Drawable getOriginal() {
@@ -98,6 +104,28 @@ public final class CouiActionKeyDrawable extends Drawable {
         this.spotlightProgress = progress;
         this.spotlightRadiusPx = radiusPx;
         invalidateSelf();
+    }
+
+    public void setNeighborGlowState(float progress, float localLightX, float localLightY, float radiusPx) {
+        if (progress <= 0.002f && this.neighborGlowProgress <= 0.002f) return;
+        if (Math.abs(this.neighborGlowProgress - progress) < 0.003f
+                && Math.abs(this.neighborLightX - localLightX) < 1.5f
+                && Math.abs(this.neighborLightY - localLightY) < 1.5f) {
+            return;
+        }
+        this.neighborGlowProgress = Math.max(0f, Math.min(1f, progress));
+        this.neighborLightX = localLightX;
+        this.neighborLightY = localLightY;
+        this.neighborRadiusPx = radiusPx;
+        invalidateSelf();
+    }
+
+    public void clearDynamicEffects() {
+        boolean dirty = spotlightProgress > 0f || neighborGlowProgress > 0f || isPressed;
+        spotlightProgress = 0f;
+        neighborGlowProgress = 0f;
+        isPressed = false;
+        if (dirty) invalidateSelf();
     }
 
     public void setHotspotCoords(float x, float y) {
@@ -180,6 +208,29 @@ public final class CouiActionKeyDrawable extends Drawable {
                         canvas, w, h, cornerRadiusPx, cornerRadiusPx, density,
                         CouiContourShaderEngine.STYLE_ACTION, accentColor,
                         lineAlpha, lineAlpha * 0.30f, dark, 0);
+            }
+
+            if (neighborGlowProgress > 0.004f && neighborRadiusPx > 1f) {
+                ensureClipPath(w, h, cornerRadiusPx);
+                float lx = neighborLightX - left;
+                float ly = neighborLightY - top;
+                int rimAlpha = Math.round(neighborGlowProgress * 150f);
+                if (rimAlpha > 2) {
+                    neighborRimPaint.setStrokeWidth(Math.max(1.5f, 1.35f * density));
+                    neighborRimPaint.setShader(new RadialGradient(
+                            lx, ly, neighborRadiusPx * 0.92f,
+                            new int[]{
+                                    Color.argb(rimAlpha, 255, 255, 255),
+                                    Color.argb(rimAlpha / 3, 255, 255, 255),
+                                    Color.TRANSPARENT
+                            },
+                            new float[]{0f, 0.55f, 1f},
+                            Shader.TileMode.CLAMP));
+                    int clipSaved = canvas.save();
+                    canvas.clipPath(clipPath);
+                    canvas.drawPath(clipPath, neighborRimPaint);
+                    canvas.restoreToCount(clipSaved);
+                }
             }
 
             float pressIntensity = Math.max(spotlightProgress, isPressed ? 0.55f : 0f);

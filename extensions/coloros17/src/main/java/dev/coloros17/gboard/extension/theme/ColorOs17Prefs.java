@@ -35,6 +35,10 @@ public final class ColorOs17Prefs {
     public static final int SPRING_NORMAL = 1;
     public static final int SPRING_BOUNCY = 2;
 
+    public static final int POPUP_GLASS = 0;
+    public static final int POPUP_STOCK = 1;
+    public static final int POPUP_OFF = 2;
+
     public static final String KEY_ENABLED = "enabled";
     public static final String KEY_VISUAL_TIER = "visual_tier";
     public static final String KEY_THEME_MODE = "theme_mode";
@@ -54,17 +58,24 @@ public final class ColorOs17Prefs {
     public static final String KEY_SPRING_PRESS = "spring_press_enabled";
     public static final String KEY_SPRING_STRENGTH = "spring_strength";
     public static final String KEY_SPOTLIGHT = "spotlight_enabled";
-    public static final String KEY_GLASS_POPUPS = "glass_popups_enabled";
+    public static final String KEY_NEIGHBOR_GLOW = "neighbor_glow_enabled";
+    public static final String KEY_POPUP_MODE = "popup_mode";
+    public static final String KEY_GLASS_POPUPS = "glass_popups_enabled"; // legacy key
     public static final String KEY_SEAMLESS_NAV = "seamless_nav_bar";
     public static final String KEY_OPLUS_HAPTICS = "oplus_haptics_enabled";
     public static final String KEY_RESPECT_POWER_MODE = "respect_power_mode";
+    public static final String KEY_HIDE_SUB_LABELS = "hide_sub_labels";
+    public static final String KEY_OPPO_ICONS = "oppo_icons_enabled";
+    public static final String KEY_SPACEBAR_WAVEFORM = "spacebar_waveform_enabled";
+    public static final String KEY_OPPO_FONT = "oppo_font_enabled";
+    public static final String KEY_RIGHT_ALIGN_TOOLBAR = "right_align_toolbar";
 
     public static final int DEFAULT_BLUR_RADIUS = 56;
     public static final int DEFAULT_PANEL_OPACITY_AUTO = -1;
     public static final int DEFAULT_KEY_OPACITY_AUTO = -1;
-    public static final int DEFAULT_PANEL_CORNER_DP = 26;
-    public static final int DEFAULT_KEY_CORNER_DP = 10;
-    public static final int DEFAULT_CONTOUR_INTENSITY = 82;
+    public static final int DEFAULT_PANEL_CORNER_DP = 28;
+    public static final int DEFAULT_KEY_CORNER_DP = 11;
+    public static final int DEFAULT_CONTOUR_INTENSITY = 80;
     public static final int DEFAULT_CUSTOM_ENTER_COLOR = 0xFFFF2E93;
 
     private static final AtomicInteger VERSION = new AtomicInteger(1);
@@ -180,8 +191,14 @@ public final class ColorOs17Prefs {
                 SPRING_NORMAL,
                 true,
                 true,
+                POPUP_GLASS,
                 true,
                 false,
+                true,
+                true,
+                true,
+                true,
+                true,
                 true
         );
 
@@ -205,10 +222,16 @@ public final class ColorOs17Prefs {
         public final boolean springPressEnabled;
         public final int springStrength;
         public final boolean spotlightEnabled;
-        public final boolean glassPopupsEnabled;
+        public final boolean neighborGlowEnabled;
+        public final int popupMode;
         public final boolean seamlessNavBar;
         public final boolean oplusHapticsEnabled;
         public final boolean respectPowerMode;
+        public final boolean hideSubLabels;
+        public final boolean oppoIconsEnabled;
+        public final boolean spacebarWaveformEnabled;
+        public final boolean oppoFontEnabled;
+        public final boolean rightAlignToolbar;
 
         public Config(
                 int version,
@@ -231,10 +254,16 @@ public final class ColorOs17Prefs {
                 boolean springPressEnabled,
                 int springStrength,
                 boolean spotlightEnabled,
-                boolean glassPopupsEnabled,
+                boolean neighborGlowEnabled,
+                int popupMode,
                 boolean seamlessNavBar,
                 boolean oplusHapticsEnabled,
-                boolean respectPowerMode) {
+                boolean respectPowerMode,
+                boolean hideSubLabels,
+                boolean oppoIconsEnabled,
+                boolean spacebarWaveformEnabled,
+                boolean oppoFontEnabled,
+                boolean rightAlignToolbar) {
             this.version = version;
             this.enabled = enabled;
             this.visualTier = visualTier;
@@ -255,13 +284,25 @@ public final class ColorOs17Prefs {
             this.springPressEnabled = springPressEnabled;
             this.springStrength = springStrength;
             this.spotlightEnabled = spotlightEnabled;
-            this.glassPopupsEnabled = glassPopupsEnabled;
+            this.neighborGlowEnabled = neighborGlowEnabled;
+            this.popupMode = popupMode;
             this.seamlessNavBar = seamlessNavBar;
             this.oplusHapticsEnabled = oplusHapticsEnabled;
             this.respectPowerMode = respectPowerMode;
+            this.hideSubLabels = hideSubLabels;
+            this.oppoIconsEnabled = oppoIconsEnabled;
+            this.spacebarWaveformEnabled = spacebarWaveformEnabled;
+            this.oppoFontEnabled = oppoFontEnabled;
+            this.rightAlignToolbar = rightAlignToolbar;
         }
 
         public static Config from(SharedPreferences sp, int version) {
+            int resolvedPopupMode;
+            if (sp.contains(KEY_POPUP_MODE)) {
+                resolvedPopupMode = clamp(sp.getInt(KEY_POPUP_MODE, POPUP_GLASS), POPUP_GLASS, POPUP_OFF);
+            } else {
+                resolvedPopupMode = sp.getBoolean(KEY_GLASS_POPUPS, true) ? POPUP_GLASS : POPUP_OFF;
+            }
             return new Config(
                     version,
                     sp.getBoolean(KEY_ENABLED, true),
@@ -283,10 +324,16 @@ public final class ColorOs17Prefs {
                     sp.getBoolean(KEY_SPRING_PRESS, true),
                     clamp(sp.getInt(KEY_SPRING_STRENGTH, SPRING_NORMAL), SPRING_SUBTLE, SPRING_BOUNCY),
                     sp.getBoolean(KEY_SPOTLIGHT, true),
-                    sp.getBoolean(KEY_GLASS_POPUPS, true),
+                    sp.getBoolean(KEY_NEIGHBOR_GLOW, true),
+                    resolvedPopupMode,
                     sp.getBoolean(KEY_SEAMLESS_NAV, true),
                     sp.getBoolean(KEY_OPLUS_HAPTICS, false),
-                    sp.getBoolean(KEY_RESPECT_POWER_MODE, true)
+                    sp.getBoolean(KEY_RESPECT_POWER_MODE, true),
+                    sp.getBoolean(KEY_HIDE_SUB_LABELS, true),
+                    sp.getBoolean(KEY_OPPO_ICONS, true),
+                    sp.getBoolean(KEY_SPACEBAR_WAVEFORM, true),
+                    sp.getBoolean(KEY_OPPO_FONT, true),
+                    sp.getBoolean(KEY_RIGHT_ALIGN_TOOLBAR, true)
             );
         }
 
@@ -300,6 +347,13 @@ public final class ColorOs17Prefs {
         public boolean effectiveSpotlight(Context context) {
             return enabled
                     && spotlightEnabled
+                    && effectiveTier(context) == TIER_FULL
+                    && (!respectPowerMode || !isReduceMotionActive(context));
+        }
+
+        public boolean effectiveNeighborGlow(Context context) {
+            return enabled
+                    && neighborGlowEnabled
                     && effectiveTier(context) == TIER_FULL
                     && (!respectPowerMode || !isReduceMotionActive(context));
         }

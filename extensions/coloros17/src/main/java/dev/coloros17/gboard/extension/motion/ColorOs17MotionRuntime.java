@@ -1,31 +1,38 @@
 package dev.coloros17.gboard.extension.motion;
 
 import android.content.Context;
+import android.view.MotionEvent;
 import android.view.View;
-
-import java.util.WeakHashMap;
 
 import dev.coloros17.gboard.extension.theme.ColorOs17Prefs;
 
 /**
- * Bytecode hook entry points invoked from SoftKeyView.setPressed(boolean) and
- * SoftKeyView.drawableHotspotChanged(float, float).
+ * Bytecode hook entry points invoked from:
+ * - SoftKeyView.setPressed(boolean)
+ * - SoftKeyView.drawableHotspotChanged(float, float)
+ * - InputView.dispatchTouchEvent(MotionEvent) (live screen touch tracking + stuck-key safety release)
  */
 public final class ColorOs17MotionRuntime {
-    private static final WeakHashMap<View, Boolean> LAST_PRESSED = new WeakHashMap<>();
-
     private ColorOs17MotionRuntime() {
+    }
+
+    public static void onInputViewTouchEvent(View inputView, MotionEvent event) {
+        try {
+            if (event == null) return;
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE) {
+                DampedSpringEngine.get().updateLiveTouchScreenPos(event.getRawX(), event.getRawY());
+            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                // Guaranteed release of every pressed key & neighbor glow the instant touch ends
+                DampedSpringEngine.get().releaseAllPressed();
+            }
+        } catch (Throwable ignored) {
+        }
     }
 
     public static void onKeyPressedChanged(View keyView, boolean pressed) {
         try {
             if (keyView == null) return;
-            Boolean prev = LAST_PRESSED.get(keyView);
-            if (prev != null && prev == pressed) {
-                return;
-            }
-            LAST_PRESSED.put(keyView, pressed);
-
             Context context = keyView.getContext();
             if (!ColorOs17Prefs.isUserUnlocked(context)) return;
 
@@ -46,9 +53,10 @@ public final class ColorOs17MotionRuntime {
 
             boolean spring = cfg.effectiveSpring(context);
             boolean spotlight = cfg.effectiveSpotlight(context);
-            if (spring || spotlight) {
+            boolean neighborGlow = cfg.effectiveNeighborGlow(context);
+            if (spring || spotlight || neighborGlow) {
                 DampedSpringEngine.get().onKeyPress(
-                        keyView, pressed, spring, spotlight, cfg.springStrength);
+                        keyView, pressed, spring, spotlight, neighborGlow, cfg.springStrength);
             }
 
             if (pressed && cfg.oplusHapticsEnabled) {
