@@ -174,6 +174,17 @@ public final class CouiGlassKeyDrawable extends Drawable {
         int h = bottom - top;
         if (w <= 1 || h <= 1) return;
 
+        // Keep toolbar circular glass pills uniform & truly circular across all 5 toolbar items
+        if (role == ROLE_CIRCLE_PILL) {
+            int size = Math.min(Math.min(w, h), Math.round(36f * density));
+            if (size > 0) {
+                left += (w - size) / 2;
+                top += (h - size) / 2;
+                w = size;
+                h = size;
+            }
+        }
+
         int style = (role == ROLE_CIRCLE_PILL)
                 ? CouiContourShaderEngine.STYLE_CIRCLE
                 : (role == ROLE_POPUP ? CouiContourShaderEngine.STYLE_POPUP : CouiContourShaderEngine.STYLE_KEY);
@@ -250,10 +261,17 @@ public final class CouiGlassKeyDrawable extends Drawable {
         int right = b.right - inset.right;
         int bottom = b.bottom - inset.bottom;
         if (right > left && bottom > top) {
-            float r = (role == ROLE_CIRCLE_PILL)
-                    ? Math.min(right - left, bottom - top) * 0.5f
-                    : Math.min(cornerRadiusPx, Math.min(right - left, bottom - top) * 0.5f);
-            outline.setRoundRect(left, top, right, bottom, r);
+            int ow = right - left;
+            int oh = bottom - top;
+            if (role == ROLE_CIRCLE_PILL) {
+                int size = Math.min(Math.min(ow, oh), Math.round(36f * density));
+                int cl = left + (ow - size) / 2;
+                int ct = top + (oh - size) / 2;
+                outline.setRoundRect(cl, ct, cl + size, ct + size, size * 0.5f);
+            } else {
+                float r = Math.min(cornerRadiusPx, Math.min(ow, oh) * 0.5f);
+                outline.setRoundRect(left, top, right, bottom, r);
+            }
         } else {
             outline.setEmpty();
         }

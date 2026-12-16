@@ -103,8 +103,6 @@ public final class ColorOs17SettingsActivity extends Activity {
         textSecondary = pageDark ? 0x8AFFFFFF : 0x8A000000;
         dividerColor = pageDark ? 0x26FFFFFF : 0x1A000000;
 
-        configureSystemBars();
-
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(pageBg);
@@ -281,21 +279,25 @@ public final class ColorOs17SettingsActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         setContentView(root);
+        configureSystemBars();
         refreshPreview();
     }
 
     private void configureSystemBars() {
-        Window window = getWindow();
-        if (window == null) return;
-        window.setStatusBarColor(pageBg);
-        window.setNavigationBarColor(pageBg);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            WindowInsetsController ctrl = window.getInsetsController();
-            if (ctrl != null) {
-                int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-                        | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-                ctrl.setSystemBarsAppearance(pageDark ? 0 : mask, mask);
+        try {
+            Window window = getWindow();
+            if (window == null) return;
+            window.setStatusBarColor(pageBg);
+            window.setNavigationBarColor(pageBg);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && window.peekDecorView() != null) {
+                WindowInsetsController ctrl = window.getInsetsController();
+                if (ctrl != null) {
+                    int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                            | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                    ctrl.setSystemBarsAppearance(pageDark ? 0 : mask, mask);
+                }
             }
+        } catch (Throwable ignored) {
         }
     }
 

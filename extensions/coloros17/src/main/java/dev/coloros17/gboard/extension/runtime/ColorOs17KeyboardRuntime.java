@@ -159,7 +159,24 @@ public final class ColorOs17KeyboardRuntime {
 
         // Ultra-fast steady-state check: skip all work on idle typing frames!
         View cachedRoot = state.keyboardRoot != null ? state.keyboardRoot.get() : null;
+        boolean forceTextColors = cfg.themeMode != ColorOs17Prefs.THEME_AUTO;
+        boolean canaryStale = false;
+        if (forceTextColors) {
+            TextView canary = state.tintCanary != null ? state.tintCanary.get() : null;
+            if (canary == null || !canary.isAttachedToWindow()
+                    || canary.getCurrentTextColor() != palette.primaryText) {
+                canaryStale = true;
+            }
+            if (!canaryStale) {
+                ImageView iconCanary = state.iconTintCanary != null ? state.iconTintCanary.get() : null;
+                if (iconCanary != null && iconCanary.isAttachedToWindow()
+                        && iconCanary.getColorFilter() == null) {
+                    canaryStale = true;
+                }
+            }
+        }
         if (!state.structureDirty
+                && !canaryStale
                 && cachedRoot != null
                 && cachedRoot.isAttachedToWindow()
                 && cachedRoot.getVisibility() == View.VISIBLE
@@ -186,7 +203,7 @@ public final class ColorOs17KeyboardRuntime {
         state.blurController.apply(inputView, root, isDocked, cfg, palette, density);
 
         // 2. Discover & style inner surfaces, keycaps, toolbar pills, and Enter button
-        if (state.structureDirty || cachedRoot != root) {
+        if (state.structureDirty || canaryStale || cachedRoot != root) {
             discoverTargets(root, state);
             state.structureDirty = false;
         }
@@ -203,37 +220,76 @@ public final class ColorOs17KeyboardRuntime {
 
     private static void discoverTargets(View root, SessionState state) {
         state.targets.clear();
-        collectTargets(root, root, state.targets);
+        state.wrapperClearTargets.clear();
+        collectTargets(root, root, state.targets, state.wrapperClearTargets);
     }
 
-    private static void collectTargets(View view, View keyboardRoot, List<TaggedTarget> out) {
-        if (view == null) return;
+    private static void collectTargets(
+            View view,
+            View keyboardRoot,
+            List<TaggedTarget> out,
+            List<WeakReference<View>> wrapperClearTargets) {
+        if (view == null || view.getVisibility() != View.VISIBLE) return;
+        int startIndex = out.size();
+        if (view instanceof ViewGroup group) {
+            for (int i = 0, count = group.getChildCount(); i < count; i++) {
+                collectTargets(group.getChildAt(i), keyboardRoot, out, wrapperClearTargets);
+            }
+        }
         Object rawTag = view.getTag();
         if (rawTag instanceof String tag) {
             int kind = classifyTag(tag, view == keyboardRoot);
             if (kind != 0) {
+                // Prevent double-keycap stacking (e.g. spacebar SoftKeyView wrapping .space_bar,
+                // Enter SoftKeyView holder wrapping .keytop.for-action-key, or Row 2 'a'/'l' outer box).
+                // Clear the outer wrapper's stock Gboard background so it never bleeds behind our glass!
+                boolean isKeyContainer = (kind & (KIND_LETTER_KEY | KIND_MODIFIER_KEY | KIND_SPACE_KEY
+                        | KIND_ACTION_KEY | KIND_CIRCLE_PILL | KIND_CHIP)) != 0;
+                if (isKeyContainer && hasKeyDescendant(out, startIndex)) {
+                    if (view.getBackground() != null) {
+                        wrapperClearTargets.add(new WeakReference<>(view));
+                    }
+                    return;
+                }
+                if (kind == KIND_ACTION_KEY && view instanceof ImageView
+                        && (view.getWidth() < 32 || view.getHeight() < 32)) {
+                    return;
+                }
+                boolean isNonActionKey = (kind & (KIND_LETTER_KEY | KIND_MODIFIER_KEY | KIND_SPACE_KEY
+                        | KIND_CIRCLE_PILL | KIND_CHIP)) != 0;
+                if (isNonActionKey && isSoftKeyWrapper(view) && view.getBackground() == null) {
+                    return;
+                }
                 out.add(new TaggedTarget(view, tag, kind));
             }
         }
-        if (view instanceof ViewGroup group) {
-            for (int i = 0, count = group.getChildCount(); i < count; i++) {
-                collectTargets(group.getChildAt(i), keyboardRoot, out);
-            }
+    }
+
+    private static boolean isSoftKeyWrapper(View view) {
+        String name = view.getClass().getName();
+        return name.endsWith(".SoftKeyView") || name.endsWith(".EnterSoftKeyView")
+                || name.endsWith(".ShadowedSoftKeyView") || name.endsWith(".SplittableSoftKeyView");
+    }
+
+    private static boolean hasKeyDescendant(List<TaggedTarget> list, int fromIndex) {
+        int mask = KIND_LETTER_KEY | KIND_MODIFIER_KEY | KIND_SPACE_KEY
+                | KIND_ACTION_KEY | KIND_CIRCLE_PILL | KIND_CHIP;
+        for (int i = fromIndex, n = list.size(); i < n; i++) {
+            if ((list.get(i).kind & mask) != 0) return true;
         }
+        return false;
     }
 
     private static int classifyTag(String tag, boolean isRoot) {
         if (tag == null || tag.isEmpty()) return 0;
         if (hasToken(tag, ".for-candidate-key")) return 0;
 
-        // Action / Enter key background or keytop
-        if (hasToken(tag, ".for-action-key")) {
+        // Action / Enter key background or keytop (also match EnterSoftKeyView directly)
+        if (hasToken(tag, ".for-action-key") || hasToken(tag, ".for-action-key-holder")) {
             if (tag.contains(".icon.") || tag.startsWith(".icon")) {
                 return KIND_ACTION_FG;
             }
-            if (tag.contains(".background-icon") || tag.startsWith(".keytop")) {
-                return KIND_ACTION_KEY;
-            }
+            return KIND_ACTION_KEY;
         }
 
         // Inner surfaces (header/body/candidates/expression footer) must be transparent over blur!
@@ -241,11 +297,15 @@ public final class ColorOs17KeyboardRuntime {
             return KIND_SURFACE;
         }
 
-        // Top toolbar circular buttons & mic pill
+        // Top toolbar circular buttons & mic pill (includes middle bar items like Sticker/GIF/Clipboard!)
         if (tag.equals(".access-point-menu-icon")
                 || tag.startsWith(".access-point-menu-icon.")
                 || tag.equals(".access-point-entry-menu-icon")
                 || tag.startsWith(".access-point-entry-menu-icon.")
+                || tag.equals(".access-point-bar-item-ripple-background")
+                || tag.startsWith(".access-point-bar-item-ripple-background.")
+                || tag.equals(".icon.for-access-point-icon")
+                || tag.startsWith(".icon.for-access-point-icon.")
                 || hasToken(tag, ".access-point-item-background")
                 || tag.equals(".background-icon.for-mic")
                 || tag.startsWith(".background-icon.for-mic.")
@@ -316,6 +376,25 @@ public final class ColorOs17KeyboardRuntime {
         float actionLine = keyContour ? palette.actionContourLineAlpha : 0f;
 
         boolean forceTextColors = cfg.themeMode != ColorOs17Prefs.THEME_AUTO;
+        if (!forceTextColors) {
+            restoreTintedViews(state);
+        }
+        state.tintCanary = null;
+        state.iconTintCanary = null;
+
+        // Clear stock Gboard backgrounds on outer SoftKeyView wrappers whose inner child is styled
+        // (e.g. .keytop.for-bottom-key.for-space-bar wrapping .space_bar, preventing dark border bleed)
+        for (int i = 0, n = state.wrapperClearTargets.size(); i < n; i++) {
+            View wrapper = state.wrapperClearTargets.get(i).get();
+            if (wrapper == null || !wrapper.isAttachedToWindow()) continue;
+            Drawable bg = wrapper.getBackground();
+            if (bg != null && !(bg instanceof ColorDrawable cd && cd.getColor() == Color.TRANSPARENT)) {
+                if (!state.replacedBackgrounds.containsKey(wrapper)) {
+                    state.replacedBackgrounds.put(wrapper, bg);
+                }
+                wrapper.setBackgroundColor(Color.TRANSPARENT);
+            }
+        }
 
         for (int i = 0, n = state.targets.size(); i < n; i++) {
             TaggedTarget t = state.targets.get(i);
@@ -328,42 +407,58 @@ public final class ColorOs17KeyboardRuntime {
                     if (!state.blurController.isCoexistingWithExternalBlur()) {
                         makeInnerSurfaceTransparent(v, state);
                     }
+                    // When user forces Dark/Light Glass opposite to system/Gboard theme, tint header icons/labels!
+                    if (forceTextColors && t.tag.contains(".keyboard-header-area")) {
+                        tintHeaderDescendants(v, palette.primaryText, palette.secondaryText, state);
+                    }
                     break;
 
                 case KIND_LETTER_KEY:
                     applyGlassKey(v, CouiGlassKeyDrawable.ROLE_LETTER,
                             palette.letterKeyFill, palette.modifierActivatedFill,
                             keyRadiusPx, keyLine, keyGlow, palette, density, state);
-                    if (forceTextColors) tintKeyChildren(v, palette.primaryText, palette.secondaryText);
+                    if (forceTextColors) {
+                        tintKeyScope(v, false, palette.primaryText, palette.secondaryText, state);
+                    }
                     break;
 
                 case KIND_MODIFIER_KEY:
                     applyGlassKey(v, CouiGlassKeyDrawable.ROLE_MODIFIER,
                             palette.modifierKeyFill, palette.modifierActivatedFill,
                             keyRadiusPx, keyLine * 0.85f, keyGlow * 0.8f, palette, density, state);
-                    if (forceTextColors) tintKeyChildren(v, palette.primaryText, palette.secondaryText);
+                    if (forceTextColors) {
+                        tintKeyScope(v, false, palette.primaryText, palette.secondaryText, state);
+                    }
                     break;
 
                 case KIND_SPACE_KEY:
                     applyGlassKey(v, CouiGlassKeyDrawable.ROLE_SPACE,
                             palette.spaceKeyFill, palette.modifierActivatedFill,
                             keyRadiusPx, keyLine, keyGlow, palette, density, state);
-                    if (forceTextColors) tintKeyChildren(v, palette.secondaryText, palette.secondaryText);
+                    if (forceTextColors) {
+                        tintKeyScope(v, true, palette.secondaryText, palette.secondaryText, state);
+                    }
                     break;
 
-                case KIND_CIRCLE_PILL:
-                    applyGlassKey(v, CouiGlassKeyDrawable.ROLE_CIRCLE_PILL,
+                case KIND_CIRCLE_PILL: {
+                    View pillTarget = resolveCirclePillTarget(v, t.tag, density);
+                    applyGlassKey(pillTarget, CouiGlassKeyDrawable.ROLE_CIRCLE_PILL,
                             palette.circlePillFill, palette.modifierActivatedFill,
                             999f, circleLine, circleGlow, palette, density, state);
-                    if (forceTextColors) tintKeyChildren(v, palette.primaryText, palette.secondaryText);
+                    if (forceTextColors) {
+                        tintKeyScope(pillTarget, false, palette.primaryText, palette.secondaryText, state);
+                    }
                     break;
+                }
 
                 case KIND_CHIP:
                     applyGlassKey(v, CouiGlassKeyDrawable.ROLE_CHIP,
                             palette.chipFill, palette.modifierActivatedFill,
                             Math.max(keyRadiusPx, 12f * density),
                             keyLine * 0.9f, keyGlow * 0.8f, palette, density, state);
-                    if (forceTextColors) tintKeyChildren(v, palette.primaryText, palette.secondaryText);
+                    if (forceTextColors) {
+                        tintKeyScope(v, false, palette.primaryText, palette.secondaryText, state);
+                    }
                     break;
 
                 case KIND_ACTION_KEY:
@@ -533,22 +628,186 @@ public final class ColorOs17KeyboardRuntime {
         }
     }
 
-    private static void tintKeyChildren(View view, int primaryColor, int secondaryColor) {
+    private static View resolveCirclePillTarget(View iconOrPill, String tag, float density) {
+        if (!tag.startsWith(".icon.for-access-point-icon")) {
+            return iconOrPill;
+        }
+        int minSlot = Math.round(34f * density);
+        int maxSlotW = Math.round(80f * density);
+        int maxSlotH = Math.round(64f * density);
+        View best = iconOrPill;
+        View cur = iconOrPill;
+        for (int depth = 0; depth < 3; depth++) {
+            if (!(cur.getParent() instanceof View parent)) break;
+            Object pTag = parent.getTag();
+            if (pTag instanceof String s && isInnerSurfaceTag(s)) break;
+            int pw = parent.getWidth();
+            int ph = parent.getHeight();
+            if (pw > maxSlotW || ph > maxSlotH) break;
+            if (parent instanceof ViewGroup vg && countVisibleChildren(vg) > 2) break;
+            if (Math.min(pw, ph) >= minSlot) {
+                best = parent;
+                // Stop once we find a clean toolbar item slot (typically 36-56dp)
+                if (Math.min(pw, ph) >= Math.round(38f * density)) {
+                    break;
+                }
+            }
+            cur = parent;
+        }
+        return best;
+    }
+
+    private static int countVisibleChildren(ViewGroup group) {
+        int visible = 0;
+        for (int i = 0, c = group.getChildCount(); i < c; i++) {
+            if (group.getChildAt(i).getVisibility() == View.VISIBLE) visible++;
+        }
+        return visible;
+    }
+
+    private static void tintKeyScope(
+            View keyBgView,
+            boolean isSpaceBar,
+            int primaryColor,
+            int secondaryColor,
+            SessionState state) {
+        View scope = keyBgView;
+        // On bottom-row keys (?123, comma, emoji, period), the .keytop view is often a sibling
+        // inside SoftKeyView rather than the parent of the TextView/ImageView label.
+        if (!isSoftKeyWrapper(scope)) {
+            View cur = scope;
+            for (int depth = 0; depth < 2; depth++) {
+                if (cur.getParent() instanceof View parent) {
+                    if (isSoftKeyWrapper(parent)) {
+                        scope = parent;
+                        break;
+                    }
+                    cur = parent;
+                } else {
+                    break;
+                }
+            }
+        }
+        tintForegroundRecursive(scope, keyBgView, isSpaceBar, primaryColor, secondaryColor, state);
+    }
+
+    private static void tintForegroundRecursive(
+            View view,
+            View keyBgView,
+            boolean isSpaceBar,
+            int primaryColor,
+            int secondaryColor,
+            SessionState state) {
+        if (view == null || view.getVisibility() != View.VISIBLE) return;
+        Object rawTag = view.getTag();
+        String tag = rawTag instanceof String s ? s : "";
+        if (tag.contains(".for-action-key")) return;
+
         if (view instanceof TextView tv) {
+            if (!state.originalTextColors.containsKey(tv)) {
+                state.originalTextColors.put(tv, tv.getTextColors());
+            }
             tv.setTextColor(primaryColor);
+            // Track a bottom-row function/punctuation label as our O(1) re-bind canary
+            if (tag.contains(".label.for-function-key")
+                    || (state.tintCanary == null && tv.getText() != null && tv.getText().length() > 0)) {
+                state.tintCanary = new WeakReference<>(tv);
+            }
         } else if (view instanceof ImageView img) {
-            if (!(img.getDrawable() instanceof CouiActionKeyDrawable)
-                    && !(img.getDrawable() instanceof CouiGlassKeyDrawable)) {
-                img.setImageTintList(ColorStateList.valueOf(primaryColor));
+            if (isBackgroundOrBorderImageView(img, view == keyBgView, tag, isSpaceBar)) {
+                return;
+            }
+            if (!state.originalImageTints.containsKey(img)) {
+                state.originalImageTints.put(img, img.getImageTintList());
+            }
+            img.setImageTintList(ColorStateList.valueOf(primaryColor));
+            img.setColorFilter(primaryColor, PorterDuff.Mode.SRC_IN);
+            if (tag.contains(".icon.for-function-key")) {
+                state.iconTintCanary = new WeakReference<>(img);
             }
         } else if (view instanceof ViewGroup group) {
             for (int i = 0, c = group.getChildCount(); i < c; i++) {
                 View child = group.getChildAt(i);
-                Object tag = child.getTag();
-                int color = (tag instanceof String s && s.contains("sub_label"))
+                Object cTag = child.getTag();
+                int color = (cTag instanceof String s && s.contains("sub_label"))
                         ? secondaryColor : primaryColor;
-                tintKeyChildren(child, color, secondaryColor);
+                tintForegroundRecursive(child, keyBgView, isSpaceBar, color, secondaryColor, state);
             }
+        }
+    }
+
+    private static boolean isBackgroundOrBorderImageView(
+            ImageView img,
+            boolean isKeyBgTarget,
+            String tag,
+            boolean isSpaceBar) {
+        Drawable d = img.getDrawable();
+        if (d == null || d instanceof CouiActionKeyDrawable || d instanceof CouiGlassKeyDrawable) {
+            return true;
+        }
+        if (tag.contains(".background-icon") || tag.contains(".space_bar") || tag.contains(".keytop")) {
+            return true;
+        }
+        if (isKeyBgTarget && !tag.contains(".icon")) {
+            return true;
+        }
+        // On the spacebar, skip wide structural border/shape ImageViews; only allow compact square icons
+        if (isSpaceBar && img.getHeight() > 0 && img.getWidth() > img.getHeight() * 1.6f) {
+            return true;
+        }
+        return false;
+    }
+
+    private static void tintHeaderDescendants(
+            View view,
+            int primaryColor,
+            int secondaryColor,
+            SessionState state) {
+        if (view == null || view.getVisibility() != View.VISIBLE) return;
+        Object rawTag = view.getTag();
+        String tag = rawTag instanceof String s ? s : "";
+        if (tag.contains(".for-action-key")) return;
+        if (view instanceof TextView tv) {
+            if (!state.originalTextColors.containsKey(tv)) {
+                state.originalTextColors.put(tv, tv.getTextColors());
+            }
+            tv.setTextColor(primaryColor);
+        } else if (view instanceof ImageView img) {
+            if (!isBackgroundOrBorderImageView(img, false, tag, false)) {
+                if (!state.originalImageTints.containsKey(img)) {
+                    state.originalImageTints.put(img, img.getImageTintList());
+                }
+                img.setImageTintList(ColorStateList.valueOf(primaryColor));
+                img.setColorFilter(primaryColor, PorterDuff.Mode.SRC_IN);
+            }
+        } else if (view instanceof ViewGroup group) {
+            for (int i = 0, c = group.getChildCount(); i < c; i++) {
+                tintHeaderDescendants(group.getChildAt(i), primaryColor, secondaryColor, state);
+            }
+        }
+    }
+
+    private static void restoreTintedViews(SessionState state) {
+        if (!state.originalTextColors.isEmpty()) {
+            for (Map.Entry<TextView, ColorStateList> e : state.originalTextColors.entrySet()) {
+                try {
+                    if (e.getValue() != null) {
+                        e.getKey().setTextColor(e.getValue());
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+            state.originalTextColors.clear();
+        }
+        if (!state.originalImageTints.isEmpty()) {
+            for (Map.Entry<ImageView, ColorStateList> e : state.originalImageTints.entrySet()) {
+                try {
+                    e.getKey().clearColorFilter();
+                    e.getKey().setImageTintList(e.getValue());
+                } catch (Throwable ignored) {
+                }
+            }
+            state.originalImageTints.clear();
         }
     }
 
@@ -582,7 +841,7 @@ public final class ColorOs17KeyboardRuntime {
             }
         }
         if (role == CouiGlassKeyDrawable.ROLE_CIRCLE_PILL && out.isEmpty()) {
-            int p = Math.round(3f * density);
+            int p = Math.round(2f * density);
             out.set(p, p, p, p);
         }
         return out;
@@ -685,7 +944,11 @@ public final class ColorOs17KeyboardRuntime {
             }
         }
         state.replacedImageDrawables.clear();
+        restoreTintedViews(state);
+        state.tintCanary = null;
+        state.iconTintCanary = null;
         state.targets.clear();
+        state.wrapperClearTargets.clear();
     }
 
     private static void teardownSession(View inputView, SessionState state) {
@@ -716,9 +979,14 @@ public final class ColorOs17KeyboardRuntime {
     private static final class SessionState {
         final ColorOs17BlurController blurController = new ColorOs17BlurController();
         final List<TaggedTarget> targets = new ArrayList<>(64);
+        final List<WeakReference<View>> wrapperClearTargets = new ArrayList<>(8);
         final Map<View, Drawable> originalSurfaceBackgrounds = new IdentityHashMap<>();
         final Map<View, Drawable> replacedBackgrounds = new IdentityHashMap<>();
         final Map<ImageView, Drawable> replacedImageDrawables = new IdentityHashMap<>();
+        final Map<TextView, ColorStateList> originalTextColors = new IdentityHashMap<>();
+        final Map<ImageView, ColorStateList> originalImageTints = new IdentityHashMap<>();
+        WeakReference<TextView> tintCanary;
+        WeakReference<ImageView> iconTintCanary;
 
         View observedInputView;
         ViewTreeObserver vto;

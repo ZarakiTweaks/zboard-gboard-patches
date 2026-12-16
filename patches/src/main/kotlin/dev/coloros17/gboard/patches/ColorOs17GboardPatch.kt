@@ -5,7 +5,6 @@ import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
-import app.morphe.patcher.util.smali.toInstructions
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethodImplementation
@@ -163,11 +162,12 @@ private fun hookOrAddOverride(
         emptySet(),
         ImmutableMethodImplementation(
             registerCount,
-            body.toInstructions(),
+            emptyList(),
             emptyList(),
             emptyList(),
         ),
     ).toMutable()
 
+    method.addInstructions(0, body)
     targetClass.methods.add(method)
 }

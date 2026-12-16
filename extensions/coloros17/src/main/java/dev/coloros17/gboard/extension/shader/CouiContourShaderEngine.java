@@ -94,24 +94,30 @@ public final class CouiContourShaderEngine {
             + "        float sheen = (1.0 - vNorm) * 0.12 - vNorm * 0.06;\n"
             + "        rgb = clamp(rgb + float3(sheen), 0.0, 1.0);\n"
             + "    }\n"
-            + "    // Directional vertical factor: 1.0 at top edge, 0.0 near mid-height\n"
+            + "    // Authentic ColorOS 17 directional contour lighting:\n"
+            + "    // Strong specular catchlight on top horizontal rim & top corners, softer catchlight on\n"
+            + "    // bottom rim, fading nearly to zero along the vertical mid-sides (no boxy wireframe!).\n"
             + "    float ny = p.y / max(halfSize.y, 1.0);\n"
-            + "    float topWeight = smoothstep(-0.08, -0.82, ny);\n"
-            + "    float bottomWeight = (uTopOnly > 0.5) ? 0.0 : smoothstep(0.16, 0.88, ny) * uBottomLineScale;\n"
-            + "    // Subtle side falloff so vertical sides don't form a harsh wireframe box\n"
             + "    float nx = abs(p.x) / max(halfSize.x, 1.0);\n"
-            + "    float sideSoften = mix(1.0, 0.42, smoothstep(0.74, 1.0, nx) * (1.0 - max(topWeight, bottomWeight) * 0.55));\n"
+            + "    float topWeight = smoothstep(-0.32, -0.94, ny);\n"
+            + "    float bottomWeight = (uTopOnly > 0.5) ? 0.0 : smoothstep(0.36, 0.95, ny) * uBottomLineScale;\n"
+            + "    float verticalWall = smoothstep(0.70, 0.99, nx) * (1.0 - max(topWeight, bottomWeight));\n"
+            + "    float sideFade = mix(1.0, 0.06, verticalWall);\n"
+            + "    // Panel top rim also fades cleanly toward the extreme vertical edges below the curve\n"
+            + "    if (uTopOnly > 0.5) {\n"
+            + "        topWeight = smoothstep(-0.12, -0.88, ny);\n"
+            + "        sideFade = mix(1.0, 0.0, smoothstep(0.0, 0.35, ny));\n"
+            + "    }\n"
             + "    // Crisp luminous outer contour band along inner edge (-uLineWidth .. 0)\n"
-            + "    float rimBand = smoothstep(-uLineWidth, -0.35, d) * smoothstep(0.55, -0.15, d);\n"
-            + "    // Sharper peak concentrated right on the 1px glass edge\n"
-            + "    float sharpRim = pow(clamp(rimBand, 0.0, 1.0), 1.65);\n"
-            + "    float rimStrength = clamp((topWeight + bottomWeight) * sideSoften * sharpRim * uLineAlpha, 0.0, 1.0);\n"
+            + "    float rimBand = smoothstep(-uLineWidth, -0.30, d) * smoothstep(0.55, -0.15, d);\n"
+            + "    float sharpRim = pow(clamp(rimBand, 0.0, 1.0), 1.75);\n"
+            + "    float rimStrength = clamp((topWeight + bottomWeight) * sideFade * sharpRim * uLineAlpha, 0.0, 1.0);\n"
             + "    // Gentle inner glow radiating inward from top edge (ColorOS 17 luminous glass wash)\n"
-            + "    float innerDepth = max(uLineWidth * 5.2, min(halfSize.y * 0.55, 26.0));\n"
+            + "    float innerDepth = max(uLineWidth * 5.6, min(halfSize.y * 0.52, 24.0));\n"
             + "    float innerBand = smoothstep(-innerDepth, 0.0, d);\n"
-            + "    float innerDir = (uTopOnly > 0.5) ? smoothstep(0.10, -0.95, ny) : (smoothstep(0.25, -0.95, ny) * 0.85 + smoothstep(0.35, 0.95, ny) * 0.28);\n"
+            + "    float innerDir = (uTopOnly > 0.5) ? smoothstep(0.05, -0.96, ny) : (smoothstep(0.15, -0.96, ny) * 0.85 + smoothstep(0.45, 0.96, ny) * 0.22);\n"
             + "    float dither = (rand2(fragCoord) - 0.5) * 0.006;\n"
-            + "    float innerGlow = clamp(pow(innerBand, 2.2) * innerDir * uInnerGlowAlpha + dither * uInnerGlowAlpha, 0.0, 0.55);\n"
+            + "    float innerGlow = clamp(pow(innerBand, 2.3) * innerDir * uInnerGlowAlpha + dither * uInnerGlowAlpha, 0.0, 0.50);\n"
             + "    // Composite white specular rim + inner glow over fill\n"
             + "    float3 glowColor = float3(1.0);\n"
             + "    float lightAlpha = clamp(rimStrength + innerGlow * (1.0 - rimStrength), 0.0, 1.0);\n"
@@ -192,12 +198,12 @@ public final class CouiContourShaderEngine {
         float shadowPadBottom = 0f;
         if (!dark && shadowColor != 0 && Color.alpha(shadowColor) > 0
                 && (style == STYLE_KEY || style == STYLE_CIRCLE || style == STYLE_POPUP)) {
-            shadowPadBottom = Math.max(1f, density * 1.15f);
+            shadowPadBottom = Math.max(1f, density * 0.85f);
             Paint shadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             shadowPaint.setColor(shadowColor);
             float r = Math.min(topRadiusPx, Math.min(width, height) * 0.5f);
-            RectF shadowRect = new RectF(0.5f * density, shadowPadBottom,
-                    width - 0.5f * density, height);
+            RectF shadowRect = new RectF(1.2f * density, shadowPadBottom,
+                    width - 1.2f * density, height);
             canvas.drawRoundRect(shadowRect, r, r, shadowPaint);
         }
 
