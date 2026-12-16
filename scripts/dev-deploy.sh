@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MODE="${1:-stacked}" # stacked | standalone
-DEV_PKG="${DEV_PKG:-dev.archie.coloros17.gboard}"
+DEV_PKG="${DEV_PKG:-dev.coloros17.gboard.dev}"
 DEV_NAME="${DEV_NAME:-Gboard ColorOS17}"
 BASE_XAPK="$ROOT/tools/base/gboard-18.8.3.xapk"
 MORPHE_JAR="$ROOT/tools/morphe-desktop.jar"

@@ -13,7 +13,7 @@ tools/
 *.keystore
 *.jks
 *.png
-!docs/**/*.png
+!assets/screenshots/*.png
 .idea/
 *.iml
 .DS_Store
