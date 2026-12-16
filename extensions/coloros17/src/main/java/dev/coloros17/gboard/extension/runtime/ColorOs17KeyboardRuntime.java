@@ -1488,7 +1488,8 @@ public final class ColorOs17KeyboardRuntime {
         clearBackgroundTint(view, state);
 
         if (matchNormalKeys) {
-            // Render Enter/Search key in exact normal frosted key glass (matching letter keys!)
+            // Render Enter/Search key in exact normal frosted key glass with the EXACT SAME
+            // native bounds/insets as the colored Enter button (never shrink vertically with fallbackV!)
             if (view instanceof ImageView img && img.getDrawable() != null) {
                 Drawable currentImg = img.getDrawable();
                 CouiGlassKeyDrawable glass;
@@ -1498,7 +1499,6 @@ public final class ColorOs17KeyboardRuntime {
                     Drawable orig = (currentImg instanceof CouiActionKeyDrawable act)
                             ? act.getOriginal() : currentImg;
                     Rect visualInset = extractVisualInset(orig, CouiGlassKeyDrawable.ROLE_LETTER, density);
-                    tightenKeyVisualInset(visualInset, density);
                     Rect pad = new Rect();
                     boolean hasPad = orig != null && orig.getPadding(pad);
                     glass = new CouiGlassKeyDrawable(
@@ -1521,12 +1521,33 @@ public final class ColorOs17KeyboardRuntime {
                         palette.configVersion);
             } else {
                 Drawable currentBg = view.getBackground();
-                if (currentBg instanceof CouiActionKeyDrawable act) {
-                    view.setBackground(act.getOriginal());
+                if (currentBg == null) return;
+                CouiGlassKeyDrawable glass;
+                if (currentBg instanceof CouiGlassKeyDrawable existing) {
+                    glass = existing;
+                } else {
+                    Drawable orig = (currentBg instanceof CouiActionKeyDrawable act)
+                            ? act.getOriginal() : currentBg;
+                    Rect visualInset = extractVisualInset(orig, CouiGlassKeyDrawable.ROLE_LETTER, density);
+                    Rect pad = new Rect();
+                    boolean hasPad = orig != null && orig.getPadding(pad);
+                    glass = new CouiGlassKeyDrawable(
+                            orig, CouiGlassKeyDrawable.ROLE_LETTER, density, visualInset, pad, hasPad);
+                    if (!state.replacedBackgrounds.containsKey(view)) {
+                        state.replacedBackgrounds.put(view, orig);
+                    }
+                    view.setBackground(glass);
                 }
-                applyGlassKey(view, CouiGlassKeyDrawable.ROLE_LETTER,
-                        palette.letterKeyFill, palette.modifierActivatedFill,
-                        radiusPx, keyLineAlpha, keyGlowAlpha, false, palette, density, state);
+                glass.updateStyle(
+                        palette.letterKeyFill,
+                        palette.modifierActivatedFill,
+                        radiusPx,
+                        keyLineAlpha,
+                        keyGlowAlpha,
+                        palette.dark,
+                        palette.keyShadowColor,
+                        false,
+                        palette.configVersion);
             }
         } else if (view instanceof ImageView img && img.getDrawable() != null) {
             Drawable currentImg = img.getDrawable();
