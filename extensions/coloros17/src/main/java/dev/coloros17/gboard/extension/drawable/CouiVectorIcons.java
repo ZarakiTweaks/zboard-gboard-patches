@@ -29,6 +29,7 @@ public final class CouiVectorIcons {
     public static final int ICON_DONE = 11;
     public static final int ICON_NEXT = 12;
     public static final int ICON_WRITING_TOOLS_GRADIENT = 13;
+    public static final int ICON_CLOSE = 14;
 
     private CouiVectorIcons() {
     }
@@ -167,6 +168,9 @@ public final class CouiVectorIcons {
                         break;
                     case ICON_WRITING_TOOLS_GRADIENT:
                         drawWritingToolsGradient(canvas, scale);
+                        break;
+                    case ICON_CLOSE:
+                        drawClose(canvas, scale);
                         break;
                 }
             } finally {
@@ -406,6 +410,13 @@ public final class CouiVectorIcons {
             strokePaint.setStrokeWidth(1.78f * s);
             canvas.drawLine(11.3f * s, 9.6f * s, 16.1f * s, 14.4f * s, strokePaint);
             canvas.drawLine(16.1f * s, 9.6f * s, 11.3f * s, 14.4f * s, strokePaint);
+        }
+
+        private void drawClose(Canvas canvas, float s) {
+            strokePaint.setPathEffect(null);
+            strokePaint.setStrokeWidth(1.88f * s);
+            canvas.drawLine(6.5f * s, 6.5f * s, 17.5f * s, 17.5f * s, strokePaint);
+            canvas.drawLine(17.5f * s, 6.5f * s, 6.5f * s, 17.5f * s, strokePaint);
         }
 
         private void drawBackArrow(Canvas canvas, float s) {

@@ -224,7 +224,7 @@ public final class ColorOs17SettingsActivity extends Activity {
         addSliderRow(styleCard, "Key font size", 80, 130, cfg.keyFontScalePct, "%",
                 val -> saveInt(ColorOs17Prefs.KEY_FONT_SCALE_PCT, val, false));
         addDivider(styleCard);
-        addSwitchRow(styleCard, "ColorOS 17 outline icons",
+        addSwitchRow(styleCard, "ColorOS 17 icons",
                 "Use ColorOS icons for toolbox, mic, shift/caps, search & return",
                 cfg.oppoIconsEnabled, v -> saveBool(ColorOs17Prefs.KEY_OPPO_ICONS, v, false));
         addDivider(styleCard);

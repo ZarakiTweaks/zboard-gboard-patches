@@ -2009,9 +2009,25 @@ public final class ColorOs17KeyboardRuntime {
             sizeDp = 22.5f;
             state.entryIconCanary = new WeakReference<>(img);
         } else if (tag.contains(".icon.for-header-icon.for-mic")) {
-            iconType = CouiVectorIcons.ICON_MIC;
-            sizeDp = 22.5f;
-            state.micIconCanary = new WeakReference<>(img);
+            String desc = resolveKeyContentDescription(img);
+            int[] loc = new int[2];
+            img.getLocationOnScreen(loc);
+            int screenW = img.getResources().getDisplayMetrics().widthPixels;
+            boolean isLeftSide = loc[0] > 0 && screenW > 0 && loc[0] < (screenW / 2);
+            if (isLeftSide || desc.contains("close") || desc.contains("cancel") || desc.contains("dismiss")) {
+                iconType = CouiVectorIcons.ICON_CLOSE;
+                sizeDp = 21f;
+            } else if (isActiveVoiceMicButton(img, tag, desc)) {
+                Drawable orig = state.replacedImageDrawables.remove(img);
+                if (orig != null) {
+                    img.setImageDrawable(orig);
+                }
+                return false;
+            } else {
+                iconType = CouiVectorIcons.ICON_MIC;
+                sizeDp = 22.5f;
+                state.micIconCanary = new WeakReference<>(img);
+            }
         } else if (tag.contains(".for-capslock-key") || tag.contains(".for-shift-key")) {
             // 3-state Shift / Shifted / Caps Lock detection (layout tag + contentDescription + letter case)
             String desc = resolveKeyContentDescription(img);
@@ -2094,6 +2110,39 @@ public final class ColorOs17KeyboardRuntime {
         img.setImageTintList(null);
         img.setImageDrawable(replacement);
         return true;
+    }
+
+    private static boolean isActiveVoiceMicButton(ImageView img, String tag, String desc) {
+        if (tag.contains(".for-sticky-mic")
+                || desc.contains("pause")
+                || desc.contains("stop")
+                || desc.contains("listening")) {
+            return true;
+        }
+        View cur = img;
+        for (int depth = 0; depth < 3 && cur != null; depth++) {
+            if (cur.getParent() instanceof ViewGroup parent) {
+                Object pt = parent.getTag();
+                if (pt instanceof String ps && ps.contains(".for-sticky-mic")) {
+                    return true;
+                }
+                for (int i = 0, c = parent.getChildCount(); i < c; i++) {
+                    View sib = parent.getChildAt(i);
+                    if (sib.getVisibility() != View.VISIBLE) continue;
+                    Object st = sib.getTag();
+                    if (st instanceof String s && (s.contains(".for-sticky-mic")
+                            || s.contains(".voice-active-mic-circle")
+                            || s.contains(".for-voice-ring")
+                            || s.contains(".for-voice-animation"))) {
+                        return true;
+                    }
+                }
+                cur = parent;
+            } else {
+                break;
+            }
+        }
+        return false;
     }
 
     private static boolean isNavBackIcon(ImageView img) {
