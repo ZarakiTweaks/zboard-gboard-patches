@@ -1,0 +1,221 @@
+package dev.coloros17.gboard.extension.theme;
+
+import android.content.Context;
+import android.content.res.Configuration;
+import android.graphics.Color;
+
+/**
+ * Resolved ColorOS 17 keyboard visual tokens for a given Dark/Light mode and user configuration.
+ * Calibrated against OPPO CPH2797 ColorOS 17, COUI-Kit, XiaoBu Light, and Xiaohongshu Dark Glass.
+ */
+public final class ColorOs17Palette {
+    public final boolean dark;
+    public final int tier;
+    public final int panelFill;
+    public final int letterKeyFill;
+    public final int modifierKeyFill;
+    public final int modifierActivatedFill;
+    public final int spaceKeyFill;
+    public final int circlePillFill;
+    public final int chipFill;
+    public final int popupFill;
+    public final int enterAccent;
+    public final int enterForeground;
+    public final int primaryText;
+    public final int secondaryText;
+    public final float panelContourLineAlpha;
+    public final float panelInnerGlowAlpha;
+    public final float keyContourLineAlpha;
+    public final float keyInnerGlowAlpha;
+    public final float circleContourLineAlpha;
+    public final float circleInnerGlowAlpha;
+    public final float actionContourLineAlpha;
+    public final int keyShadowColor;
+    public final int configVersion;
+
+    private ColorOs17Palette(
+            boolean dark,
+            int tier,
+            int panelFill,
+            int letterKeyFill,
+            int modifierKeyFill,
+            int modifierActivatedFill,
+            int spaceKeyFill,
+            int circlePillFill,
+            int chipFill,
+            int popupFill,
+            int enterAccent,
+            int enterForeground,
+            int primaryText,
+            int secondaryText,
+            float panelContourLineAlpha,
+            float panelInnerGlowAlpha,
+            float keyContourLineAlpha,
+            float keyInnerGlowAlpha,
+            float circleContourLineAlpha,
+            float circleInnerGlowAlpha,
+            float actionContourLineAlpha,
+            int keyShadowColor,
+            int configVersion) {
+        this.dark = dark;
+        this.tier = tier;
+        this.panelFill = panelFill;
+        this.letterKeyFill = letterKeyFill;
+        this.modifierKeyFill = modifierKeyFill;
+        this.modifierActivatedFill = modifierActivatedFill;
+        this.spaceKeyFill = spaceKeyFill;
+        this.circlePillFill = circlePillFill;
+        this.chipFill = chipFill;
+        this.popupFill = popupFill;
+        this.enterAccent = enterAccent;
+        this.enterForeground = enterForeground;
+        this.primaryText = primaryText;
+        this.secondaryText = secondaryText;
+        this.panelContourLineAlpha = panelContourLineAlpha;
+        this.panelInnerGlowAlpha = panelInnerGlowAlpha;
+        this.keyContourLineAlpha = keyContourLineAlpha;
+        this.keyInnerGlowAlpha = keyInnerGlowAlpha;
+        this.circleContourLineAlpha = circleContourLineAlpha;
+        this.circleInnerGlowAlpha = circleInnerGlowAlpha;
+        this.actionContourLineAlpha = actionContourLineAlpha;
+        this.keyShadowColor = keyShadowColor;
+        this.configVersion = configVersion;
+    }
+
+    public static boolean resolveDarkMode(Context context, ColorOs17Prefs.Config cfg) {
+        if (cfg.themeMode == ColorOs17Prefs.THEME_DARK) return true;
+        if (cfg.themeMode == ColorOs17Prefs.THEME_LIGHT) return false;
+        if (context == null) return true;
+        try {
+            int uiMode = context.getResources().getConfiguration().uiMode
+                    & Configuration.UI_MODE_NIGHT_MASK;
+            return uiMode == Configuration.UI_MODE_NIGHT_YES;
+        } catch (Throwable ignored) {
+            return true;
+        }
+    }
+
+    public static int resolveEnterAccent(Context context, ColorOs17Prefs.Config cfg, boolean dark) {
+        switch (cfg.enterAccentMode) {
+            case ColorOs17Prefs.ACCENT_COUI_BLUE:
+                return dark ? HctColorUtil.COUI_BLUE_DARK : HctColorUtil.COUI_BLUE_LIGHT;
+            case ColorOs17Prefs.ACCENT_ROSE_PINK:
+                return HctColorUtil.ROSE_PINK;
+            case ColorOs17Prefs.ACCENT_EMERALD:
+                return HctColorUtil.EMERALD;
+            case ColorOs17Prefs.ACCENT_AMBER:
+                return HctColorUtil.AMBER;
+            case ColorOs17Prefs.ACCENT_CUSTOM:
+                return cfg.enterCustomColor | 0xFF000000;
+            case ColorOs17Prefs.ACCENT_MONET:
+            default: {
+                int raw = HctColorUtil.readSystemMonetAccent(context, dark);
+                return cfg.enterMonetBoost ? HctColorUtil.enhanceColorOsAccent(raw, dark) : raw;
+            }
+        }
+    }
+
+    public static ColorOs17Palette resolve(Context context, ColorOs17Prefs.Config cfg) {
+        boolean dark = resolveDarkMode(context, cfg);
+        int tier = cfg.effectiveTier(context);
+        boolean solid = tier == ColorOs17Prefs.TIER_SOLID;
+        float contourScale = cfg.contourScale();
+
+        int enterAccent = resolveEnterAccent(context, cfg, dark);
+        int enterFg = HctColorUtil.contrastForeground(enterAccent);
+
+        if (dark) {
+            // Smoked ColorOS 17 obsidian glass matching Xiaohongshu & OPPO Clock floating glass.
+            int panelAlpha = solid ? 255
+                    : (cfg.panelOpacity >= 0 ? percentToAlpha(cfg.panelOpacity) : 148); // ~58%
+            int letterAlpha = solid ? 255
+                    : (cfg.keyOpacity >= 0 ? percentToAlpha(cfg.keyOpacity) : 40); // ~16% white
+            int modAlpha = solid ? 255 : Math.max(16, Math.round(letterAlpha * 0.55f));
+            int spaceAlpha = solid ? 255 : Math.max(22, Math.round(letterAlpha * 0.88f));
+            int pillAlpha = solid ? 255 : Math.max(22, Math.round(letterAlpha * 0.78f));
+
+            int panelFill = Color.argb(panelAlpha, 0x15, 0x15, 0x1A);
+            int letterFill = solid ? 0xFF2E2E34 : Color.argb(letterAlpha, 0xFF, 0xFF, 0xFF);
+            int modFill = solid ? 0xFF212126 : Color.argb(modAlpha, 0xFF, 0xFF, 0xFF);
+            int modActiveFill = solid ? 0xFF42424A : Color.argb(Math.min(140, letterAlpha + 48), 0xFF, 0xFF, 0xFF);
+            int spaceFill = solid ? 0xFF2A2A30 : Color.argb(spaceAlpha, 0xFF, 0xFF, 0xFF);
+            int pillFill = solid ? 0xFF26262C : Color.argb(pillAlpha, 0xFF, 0xFF, 0xFF);
+            int chipFill = solid ? 0xFF24242A : Color.argb(Math.max(20, Math.round(letterAlpha * 0.72f)), 0xFF, 0xFF, 0xFF);
+            int popupFill = solid ? 0xFF34343B : 0xDE2A2A32;
+
+            return new ColorOs17Palette(
+                    true,
+                    tier,
+                    panelFill,
+                    letterFill,
+                    modFill,
+                    modActiveFill,
+                    spaceFill,
+                    pillFill,
+                    chipFill,
+                    popupFill,
+                    enterAccent,
+                    enterFg,
+                    0xF2FFFFFF,
+                    0xA6FFFFFF,
+                    (solid ? 0.20f : 0.62f) * contourScale,
+                    (solid ? 0.04f : 0.14f) * contourScale,
+                    (solid ? 0.18f : 0.42f) * contourScale,
+                    (solid ? 0.03f : 0.11f) * contourScale,
+                    (solid ? 0.22f : 0.52f) * contourScale,
+                    (solid ? 0.04f : 0.12f) * contourScale,
+                    (solid ? 0.20f : 0.46f) * contourScale,
+                    0x38000000,
+                    cfg.version
+            );
+        } else {
+            // Milky ColorOS 17 frosted glass matching XiaoBu Light & OPPO Clock Light floating chrome.
+            int panelAlpha = solid ? 255
+                    : (cfg.panelOpacity >= 0 ? percentToAlpha(cfg.panelOpacity) : 198); // ~78%
+            int letterAlpha = solid ? 255
+                    : (cfg.keyOpacity >= 0 ? percentToAlpha(cfg.keyOpacity) : 228); // ~89%
+            int modAlpha = solid ? 255 : Math.max(120, Math.round(letterAlpha * 0.80f));
+            int spaceAlpha = solid ? 255 : Math.min(244, letterAlpha + 6);
+            int pillAlpha = solid ? 255 : Math.max(180, Math.round(letterAlpha * 0.94f));
+
+            int panelFill = Color.argb(panelAlpha, 0xEC, 0xEE, 0xF2);
+            int letterFill = Color.argb(letterAlpha, 0xFF, 0xFF, 0xFF);
+            int modFill = solid ? 0xFFDFE2E8 : Color.argb(modAlpha, 0xDD, 0xE1, 0xE8);
+            int modActiveFill = solid ? 0xFFFFFFFF : Color.argb(245, 0xFF, 0xFF, 0xFF);
+            int spaceFill = Color.argb(spaceAlpha, 0xFF, 0xFF, 0xFF);
+            int pillFill = Color.argb(pillAlpha, 0xFF, 0xFF, 0xFF);
+            int chipFill = Color.argb(Math.max(150, Math.round(letterAlpha * 0.85f)), 0xFF, 0xFF, 0xFF);
+            int popupFill = solid ? 0xFFFFFFFF : 0xF5FFFFFF;
+
+            return new ColorOs17Palette(
+                    false,
+                    tier,
+                    panelFill,
+                    letterFill,
+                    modFill,
+                    modActiveFill,
+                    spaceFill,
+                    pillFill,
+                    chipFill,
+                    popupFill,
+                    enterAccent,
+                    enterFg,
+                    0xE6000000,
+                    0x8A000000,
+                    (solid ? 0.30f : 0.72f) * contourScale,
+                    (solid ? 0.05f : 0.16f) * contourScale,
+                    (solid ? 0.35f : 0.75f) * contourScale,
+                    (solid ? 0.04f : 0.12f) * contourScale,
+                    (solid ? 0.40f : 0.82f) * contourScale,
+                    (solid ? 0.05f : 0.14f) * contourScale,
+                    (solid ? 0.25f : 0.50f) * contourScale,
+                    0x20000000,
+                    cfg.version
+            );
+        }
+    }
+
+    private static int percentToAlpha(int percent) {
+        return Math.max(0, Math.min(255, Math.round(percent * 255f / 100f)));
+    }
+}
