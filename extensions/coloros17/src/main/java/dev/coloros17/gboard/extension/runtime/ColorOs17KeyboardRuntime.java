@@ -1326,6 +1326,13 @@ public final class ColorOs17KeyboardRuntime {
      * between Shift <-> Z and M <-> Backspace.
      */
     private static void normalizeKeyVisualInset(Rect inset, View view, int role, float density) {
+        if (role == CouiGlassKeyDrawable.ROLE_SPACE) {
+            // Gboard's .space_bar already has ~3dp horizontal margin inside its SoftKeyView slot;
+            // adding uniformH on top doubled the gap next to Emoji and Period (~23px vs 14px).
+            inset.left = 0;
+            inset.right = 0;
+            return;
+        }
         int uniformH = Math.round(2.65f * density);
         inset.left = uniformH;
         inset.right = uniformH;
