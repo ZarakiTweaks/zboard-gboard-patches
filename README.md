@@ -22,9 +22,9 @@
 
 1. Open **Morphe Manager** → **Patches** → **Add Source**.
 2. Add `lunar-os/coloros17-gboard-patches` (or open [`https://morphe.software/add-source?github=lunar-os/coloros17-gboard-patches`](https://morphe.software/add-source?github=lunar-os/coloros17-gboard-patches) on your phone).
-3. Select **Gboard** (`18.8.3.1022711984-release-arm64-v8a` XAPK recommended), make sure **ColorOS 17 UI & Glass** is checked. Patch and install.
-4. If you get an error saying it cannot be installed due to the package name then apply the Morphe clone app patch as well. Then patch and install.
-5. Open **Gboard Settings → ColorOS 17 UI** to customize.
+3. Select **Gboard** (`18.8.3.1022711984-release-arm64-v8a` XAPK recommended), make sure **ColorOS 17 UI & Glass** is checked, patch, and install.
+   - **Package Rename** is enabled by default so it installs side-by-side without conflicting with preinstalled Gboard. Disable it if you're root-mounting or using `Gboard-patches`'s own Package Rename.
+4. Open **Gboard Settings → ColorOS 17 UI** to customize.
 
 ## Compatibility
 
