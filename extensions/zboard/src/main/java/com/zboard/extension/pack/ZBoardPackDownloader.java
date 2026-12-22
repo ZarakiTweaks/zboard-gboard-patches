@@ -139,6 +139,37 @@ public final class ZBoardPackDownloader {
                 }
             }
 
+            if (headerRead >= 4 && ZBoardFontInspector.isZipHeader(header)) {
+                File extractDir = new File(dir, ".zip_tmp_" + System.currentTimeMillis());
+                try {
+                    File extracted = ZBoardFontInspector.extractFontFromZip(tmp, extractDir, dir.getName().contains("emoji"));
+                    tmp.delete();
+                    if (extracted == null) {
+                        MAIN.post(() -> callback.onError("No .ttf/.otf found in zip"));
+                        return;
+                    }
+                    Typeface tf = Typeface.createFromFile(extracted);
+                    if (tf == null) {
+                        extracted.delete();
+                        MAIN.post(() -> callback.onError("Extracted font failed validation"));
+                        return;
+                    }
+                    File target = new File(dir, packId.replaceAll("[^A-Za-z0-9._-]", "_") + ".ttf");
+                    if (target.exists()) target.delete();
+                    if (!extracted.renameTo(target)) {
+                        extracted.delete();
+                        MAIN.post(() -> callback.onError("Failed to save extracted font"));
+                        return;
+                    }
+                    MAIN.post(() -> callback.onSuccess(target));
+                    return;
+                } finally {
+                    File[] leftovers = extractDir.listFiles();
+                    if (leftovers != null) for (File f : leftovers) f.delete();
+                    extractDir.delete();
+                }
+            }
+
             if (headerRead < 4 || !isValidFontMagic(header)) {
                 tmp.delete();
                 MAIN.post(() -> callback.onError("Invalid font file"));

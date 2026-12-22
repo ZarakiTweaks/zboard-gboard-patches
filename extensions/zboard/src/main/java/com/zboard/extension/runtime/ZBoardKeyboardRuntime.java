@@ -177,7 +177,7 @@ public final class ZBoardKeyboardRuntime {
             boolean keyContour = cfg.contourEnabled && cfg.keyContourEnabled;
             float lineAlpha = keyContour ? palette.keyContourLineAlpha * 0.95f : 0f;
             float glowAlpha = keyContour ? palette.keyInnerGlowAlpha * 0.90f : 0f;
-            Typeface tf = cfg.oppoFontEnabled ? CouiTypefaceLoader.getKeyTypeface() : null;
+            Typeface tf = resolveActiveKeyTypeface(context, cfg);
 
             // Make panel & immediate opaque wrapper transparent so the blurred keyboard glass shows through.
             panelView.setBackgroundColor(Color.TRANSPARENT);
@@ -316,6 +316,34 @@ public final class ZBoardKeyboardRuntime {
             applyIfReady(inputView, state);
         } catch (Throwable ignored) {
         }
+    }
+
+    private static String sCachedCustomFontPath = "";
+    private static Typeface sCachedCustomFont;
+
+    private static Typeface resolveActiveKeyTypeface(Context context, ZBoardPrefs.Config cfg) {
+        if (context != null) {
+            try {
+                String path = context.getSharedPreferences(ZBoardPrefs.PREFS_NAME, Context.MODE_PRIVATE)
+                        .getString("active_keycap_font_path", "");
+                if (path != null && !path.isEmpty()) {
+                    if (path.equals(sCachedCustomFontPath) && sCachedCustomFont != null) {
+                        return sCachedCustomFont;
+                    }
+                    java.io.File f = new java.io.File(path);
+                    if (f.exists()) {
+                        Typeface custom = Typeface.createFromFile(f);
+                        if (custom != null) {
+                            sCachedCustomFontPath = path;
+                            sCachedCustomFont = custom;
+                            return custom;
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return cfg.oppoFontEnabled ? CouiTypefaceLoader.getKeyTypeface() : null;
     }
 
     private static volatile boolean sFastAccessChecked;
@@ -941,7 +969,7 @@ public final class ZBoardKeyboardRuntime {
             clearRedundantBackground(wrapper, state);
         }
 
-        Typeface keyTypeface = cfg.oppoFontEnabled ? CouiTypefaceLoader.getKeyTypeface() : null;
+        Typeface keyTypeface = resolveActiveKeyTypeface(root.getContext(), cfg);
         int iconColor = palette.primaryText;
         Map<View, Boolean> claimedPillHosts = new IdentityHashMap<>();
 

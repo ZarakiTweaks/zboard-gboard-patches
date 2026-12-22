@@ -1,6 +1,8 @@
 package com.zboard.extension.settings;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -32,6 +34,7 @@ import com.zboard.extension.drawable.CouiGlassKeyDrawable;
 import com.zboard.extension.drawable.CouiVectorIcons;
 import com.zboard.extension.motion.OplusHaptics;
 import com.zboard.extension.drawable.ZBoardCalcCapsuleDrawable;
+import com.zboard.extension.pack.ZBoardFontInspector;
 import com.zboard.extension.pack.ZBoardPackDownloader;
 import com.zboard.extension.theme.ZBoardPalette;
 import com.zboard.extension.theme.ZBoardPrefs;
@@ -51,6 +54,11 @@ public final class ZBoardSettingsActivity extends Activity {
             0xFFFF9800, // Warm Amber
             0xFFFF453A  // Crimson Coral
     };
+
+    private static final int REQ_IMPORT_FONT = 4101;
+    private static final int REQ_IMPORT_EMOJI = 4102;
+    private TextView activeFontPreview;
+    private TextView activeEmojiPreview;
 
     private float density;
     private boolean uiDark;
@@ -220,6 +228,7 @@ public final class ZBoardSettingsActivity extends Activity {
         addSectionHeader("Keycap & UI Fonts");
         LinearLayout fontsCard = addGroupCard();
         TextView fontPreview = new TextView(this);
+        activeFontPreview = fontPreview;
         fontPreview.setText("Aa Bb Cc  The quick brown fox  0123456789");
         fontPreview.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
         fontPreview.setTextColor(uiDark ? 0xFFF2F5FA : 0xFF14171D);
@@ -252,11 +261,14 @@ public final class ZBoardSettingsActivity extends Activity {
         addDownloadRow(fontsCard, "Nunito — iOS SF Rounded Style (OFL · 277 KB)", "nunito",
                 "https://raw.githubusercontent.com/google/fonts/main/ofl/nunito/Nunito%5Bwght%5D.ttf", false, fontPreview);
         addDivider(fontsCard);
-        addInfoActionRow(fontsCard, "iOS SF Pro / SF Rounded (Custom)", "Import .ttf/.otf/.zip or HTTPS URL", "Import / URL");
+        addInfoActionRow(fontsCard, "iOS SF Pro / SF Rounded (Custom)", "Import .ttf/.otf/.zip or HTTPS URL", "Import / URL",
+                () -> showImportOrUrlChooser(false, fontPreview));
         addDivider(fontsCard);
-        addInfoActionRow(fontsCard, "+ Import Font (.ttf / .otf / .zip)", "Select a local font or Magisk module zip", "Import");
+        addInfoActionRow(fontsCard, "+ Import Font (.ttf / .otf / .zip)", "Select a local font or Magisk module zip", "Import",
+                () -> launchPackPicker(false));
         addDivider(fontsCard);
-        addInfoActionRow(fontsCard, "+ Download Font from URL", "Direct HTTPS link to .ttf, .otf, or .zip", "URL");
+        addInfoActionRow(fontsCard, "+ Download Font from URL", "Direct HTTPS link to .ttf, .otf, or .zip", "URL",
+                () -> showUrlDownloadDialog(false, fontPreview));
 
         // 2b. Emoji Style Packs
         addSectionHeader("Emoji Style Packs");
@@ -268,6 +280,7 @@ public final class ZBoardSettingsActivity extends Activity {
         emojiNote.setPadding(dp(20), dp(12), dp(20), dp(8));
         emojiCard.addView(emojiNote);
         TextView emojiPreview = new TextView(this);
+        activeEmojiPreview = emojiPreview;
         emojiPreview.setText("😀 😂 🥰 🔥 🎉 🚀 ✨ ❤️");
         emojiPreview.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f);
         emojiPreview.setPadding(dp(20), dp(6), dp(20), dp(12));
@@ -282,15 +295,20 @@ public final class ZBoardSettingsActivity extends Activity {
         addDownloadRow(emojiCard, "Noto Color Emoji 2D (CBDT · 10.7 MB)", "noto2d",
                 "https://raw.githubusercontent.com/googlefonts/noto-emoji/main/2D/fonts/NotoColorEmoji.ttf", true, emojiPreview);
         addDivider(emojiCard);
-        addInfoActionRow(emojiCard, "iOS Emoji Style", "Use CBDT/COLR .ttf or Magisk .zip", "Import / URL");
+        addInfoActionRow(emojiCard, "iOS Emoji Style", "Use CBDT/COLR .ttf or Magisk .zip", "Import / URL",
+                () -> showImportOrUrlChooser(true, emojiPreview));
         addDivider(emojiCard);
-        addInfoActionRow(emojiCard, "Samsung One UI Emoji", "Use CBDT/COLR .ttf or Magisk .zip", "Import / URL");
+        addInfoActionRow(emojiCard, "Samsung One UI Emoji", "Use CBDT/COLR .ttf or Magisk .zip", "Import / URL",
+                () -> showImportOrUrlChooser(true, emojiPreview));
         addDivider(emojiCard);
-        addInfoActionRow(emojiCard, "OnePlus / ColorOS Emoji", "Use CBDT/COLR .ttf or Magisk .zip", "Import / URL");
+        addInfoActionRow(emojiCard, "OnePlus / ColorOS Emoji", "Use CBDT/COLR .ttf or Magisk .zip", "Import / URL",
+                () -> showImportOrUrlChooser(true, emojiPreview));
         addDivider(emojiCard);
-        addInfoActionRow(emojiCard, "+ Import Emoji Pack (.ttf / .otf / .zip)", "Select a local emoji pack or Magisk zip", "Import");
+        addInfoActionRow(emojiCard, "+ Import Emoji Pack (.ttf / .otf / .zip)", "Select a local emoji pack or Magisk zip", "Import",
+                () -> launchPackPicker(true));
         addDivider(emojiCard);
-        addInfoActionRow(emojiCard, "+ Download from HTTPS URL", "Direct HTTPS link to .ttf, .otf, or .zip", "URL");
+        addInfoActionRow(emojiCard, "+ Download from HTTPS URL", "Direct HTTPS link to .ttf, .otf, or .zip", "URL",
+                () -> showUrlDownloadDialog(true, emojiPreview));
 
         // 2c. Inline Calculator (clean settings only — live capsule renders inside keyboard center slot)
         addSectionHeader("Inline Calculator");
@@ -885,7 +903,8 @@ public final class ZBoardSettingsActivity extends Activity {
         }
     }
 
-    private void addInfoActionRow(LinearLayout card, String title, String subtitle, String actionLabel) {
+    private void addInfoActionRow(LinearLayout card, String title, String subtitle,
+                                  String actionLabel, Runnable onClick) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -919,8 +938,159 @@ public final class ZBoardSettingsActivity extends Activity {
         btn.setTypeface(fontMedium);
         btn.setTextColor(accentColor);
         btn.setPadding(dp(10), dp(6), dp(10), dp(6));
+        if (onClick != null) {
+            row.setOnClickListener(v -> onClick.run());
+            btn.setOnClickListener(v -> onClick.run());
+        }
         row.addView(btn);
         card.addView(row);
+    }
+
+    private void showImportOrUrlChooser(boolean isEmojiPack, TextView preview) {
+        new AlertDialog.Builder(this)
+                .setTitle(isEmojiPack ? "Load Emoji Pack" : "Load Font")
+                .setItems(new String[]{"Import .ttf / .otf / .zip file", "Download from HTTPS URL"}, (d, which) -> {
+                    if (which == 0) launchPackPicker(isEmojiPack);
+                    else showUrlDownloadDialog(isEmojiPack, preview);
+                })
+                .show();
+    }
+
+    private void launchPackPicker(boolean isEmojiPack) {
+        try {
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("*/*");
+            startActivityForResult(intent, isEmojiPack ? REQ_IMPORT_EMOJI : REQ_IMPORT_FONT);
+        } catch (Throwable t) {
+            Toast.makeText(this, "Cannot open file picker", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void showUrlDownloadDialog(boolean isEmojiPack, TextView preview) {
+        EditText input = new EditText(this);
+        input.setHint("https://example.com/pack.ttf or .zip");
+        input.setSingleLine(true);
+        new AlertDialog.Builder(this)
+                .setTitle(isEmojiPack ? "Download Emoji Pack (HTTPS)" : "Download Font (HTTPS)")
+                .setView(input)
+                .setPositiveButton("Download", (d, w) -> {
+                    String url = input.getText() == null ? "" : input.getText().toString().trim();
+                    String id = "custom_" + System.currentTimeMillis();
+                    Toast.makeText(this, "Downloading...", Toast.LENGTH_SHORT).show();
+                    ZBoardPackDownloader.downloadPack(this, url, id, isEmojiPack, new ZBoardPackDownloader.Callback() {
+                        @Override public void onProgress(int percent) {}
+                        @Override public void onSuccess(java.io.File savedFile) {
+                            applySavedPackFile(savedFile, isEmojiPack, preview);
+                        }
+                        @Override public void onError(String message) {
+                            Toast.makeText(ZBoardSettingsActivity.this, message, Toast.LENGTH_LONG).show();
+                        }
+                    });
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        boolean isEmoji;
+        TextView preview;
+        if (requestCode == REQ_IMPORT_FONT) {
+            isEmoji = false;
+            preview = activeFontPreview;
+        } else if (requestCode == REQ_IMPORT_EMOJI) {
+            isEmoji = true;
+            preview = activeEmojiPreview;
+        } else {
+            return;
+        }
+        importFromUri(data.getData(), isEmoji, preview);
+    }
+
+    private void importFromUri(android.net.Uri uri, boolean isEmoji, TextView preview) {
+        java.io.File dir = new java.io.File(getFilesDir(), isEmoji ? "zboard_emoji_packs" : "zboard_fonts");
+        if (!dir.exists()) dir.mkdirs();
+        java.io.File tmp = new java.io.File(getCacheDir(), "import_" + System.currentTimeMillis());
+        try (java.io.InputStream in = getContentResolver().openInputStream(uri);
+             java.io.FileOutputStream out = new java.io.FileOutputStream(tmp)) {
+            if (in == null) {
+                Toast.makeText(this, "Cannot read selected file", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
+        } catch (Throwable t) {
+            tmp.delete();
+            Toast.makeText(this, "Import read failed", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        try {
+            byte[] hdr = new byte[4];
+            try (java.io.FileInputStream fis = new java.io.FileInputStream(tmp)) {
+                fis.read(hdr);
+            }
+            java.io.File fontFile = tmp;
+            if (ZBoardFontInspector.isZipHeader(hdr)) {
+                java.io.File extDir = new java.io.File(getCacheDir(), "zboard_zip_" + System.currentTimeMillis());
+                fontFile = ZBoardFontInspector.extractFontFromZip(tmp, extDir, isEmoji);
+                tmp.delete();
+                if (fontFile == null) {
+                    Toast.makeText(this, "No .ttf/.otf found inside zip", Toast.LENGTH_LONG).show();
+                    return;
+                }
+            }
+            ZBoardFontInspector.FormatStatus status = ZBoardFontInspector.inspectMagicAndTables(fontFile);
+            if (status == ZBoardFontInspector.FormatStatus.TTC_UNSUPPORTED) {
+                fontFile.delete();
+                Toast.makeText(this, "Font collection (.ttc) not supported — import a .ttf or Magisk .zip", Toast.LENGTH_LONG).show();
+                return;
+            }
+            if (status == ZBoardFontInspector.FormatStatus.INVALID) {
+                fontFile.delete();
+                Toast.makeText(this, "Invalid font file", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            Typeface tf = Typeface.createFromFile(fontFile);
+            if (tf == null) {
+                fontFile.delete();
+                Toast.makeText(this, "Android failed to load font", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            java.io.File dest = new java.io.File(dir, "imported_" + System.currentTimeMillis() + ".ttf");
+            try (java.io.FileInputStream fis = new java.io.FileInputStream(fontFile);
+                 java.io.FileOutputStream fos = new java.io.FileOutputStream(dest)) {
+                byte[] b = new byte[8192];
+                int r;
+                while ((r = fis.read(b)) != -1) fos.write(b, 0, r);
+            }
+            fontFile.delete();
+            applySavedPackFile(dest, isEmoji, preview);
+            if (isEmoji && status == ZBoardFontInspector.FormatStatus.SBIX_WARNING) {
+                Toast.makeText(this, "Imported (sbix warning: may render blank on Android)", Toast.LENGTH_LONG).show();
+            }
+        } catch (Throwable t) {
+            tmp.delete();
+            Toast.makeText(this, "Import error: " + t.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void applySavedPackFile(java.io.File file, boolean isEmoji, TextView preview) {
+        if (file == null || !file.exists()) return;
+        String key = isEmoji ? "active_emoji_pack_path" : "active_keycap_font_path";
+        getSharedPreferences(ZBoardPrefs.PREFS_NAME, MODE_PRIVATE)
+                .edit().putString(key, file.getAbsolutePath()).apply();
+        try {
+            Typeface tf = Typeface.createFromFile(file);
+            if (tf != null && preview != null) preview.setTypeface(tf);
+            Toast.makeText(this, "Applied " + file.getName(), Toast.LENGTH_SHORT).show();
+        } catch (Throwable t) {
+            Toast.makeText(this, "Saved, but preview failed", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void addDownloadRow(LinearLayout card, String label, String packId,
@@ -950,8 +1120,7 @@ public final class ZBoardSettingsActivity extends Activity {
             if (target.exists()) {
                 try {
                     Typeface tf = Typeface.createFromFile(target);
-                    if (tf != null) preview.setTypeface(tf);
-                    Toast.makeText(this, "Applied " + packId, Toast.LENGTH_SHORT).show();
+                    applySavedPackFile(target, isEmojiPack, preview);
                 } catch (Throwable t) {
                     Toast.makeText(this, "Failed to load " + packId, Toast.LENGTH_SHORT).show();
                 }
