@@ -191,7 +191,6 @@ public final class ZBoardKeyboardRuntime {
 
             if (panelView instanceof ViewGroup vg) {
                 stylePanelTreeRecursive(vg, palette, cfg, tf, density, lineAlpha, glowAlpha);
-                ZBoardUndoThemeHelper.forceTextOnlyContrast(vg, palette.dark);
                 ZBoardUndoThemeHelper.applyRecursive(vg, palette.dark);
             }
         } catch (Throwable ignored) {

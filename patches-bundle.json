@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-22T23:24:00",
-  "description": "### Z-Board v1.4.9\n\n* **White Font Only in Toolbox Menu**: Changed `styleAccessPointsPanel(...)` to call `forceTextOnlyContrast(vg, palette.dark)` so Toolbox labels (`Settings`, `Theme`, `One-handed`, `Text editing`, `Translate`, `Floating`, `Resize`, `Emoji`) are crisp `#FFFFFF` without altering icon tints.",
-  "download_url": "https://github.com/ZarakiTweaks/zboard-gboard-patches/releases/download/v1.4.9/patches-1.4.9.mpp",
+  "created_at": "2026-12-22T23:25:00",
+  "description": "### Z-Board v1.4.10\n\n* **Restored Exact v1.4.7 Behavior**: Reverted `v1.4.8`/`v1.4.9` Toolbox menu changes back to the exact `v1.4.7` codebase.",
+  "download_url": "https://github.com/ZarakiTweaks/zboard-gboard-patches/releases/download/v1.4.10/patches-1.4.10.mpp",
   "signature_download_url": "",
-  "version": "1.4.9"
+  "version": "1.4.10"
 }
