@@ -10,8 +10,6 @@ import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethodImplementation
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
 
-private const val LATIN_IME_CLASS =
-    "Lcom/android/inputmethod/latin/LatinIME;"
 private const val INPUT_VIEW_CLASS =
     "Lcom/google/android/libraries/inputmethod/inputview/InputView;"
 private const val SOFT_KEY_VIEW_CLASS =
@@ -155,39 +153,6 @@ val zBoardUiPatch = patch(
             registerCount = 3,
             superCall = { superType -> "invoke-super {p0, p1, p2}, $superType->onVisibilityChanged(Landroid/view/View;I)V" },
             hookInvocation = "invoke-static {p0, p2}, $KEYBOARD_RUNTIME->onAccessPointsPanelVisibilityChanged(Landroid/view/View;I)V",
-            hookBeforeSuper = false,
-        )
-        // 5. LatinIME lifecycle hooks (verified in Gboard 18.8.3.1022711984 classes.dex)
-        // Drives live inline calculator via InputMethodService.getCurrentInputConnection().
-        val latinIme = mutableClassDefBy(LATIN_IME_CLASS)
-        hookOrAddOverride(
-            targetClass = latinIme,
-            methodName = "onStartInputView",
-            parameterTypes = listOf("Landroid/view/inputmethod/EditorInfo;", "Z"),
-            accessFlags = AccessFlags.PUBLIC.value,
-            registerCount = 3,
-            superCall = { superType -> "invoke-super {p0, p1, p2}, $superType->onStartInputView(Landroid/view/inputmethod/EditorInfo;Z)V" },
-            hookInvocation = "invoke-static {p0, p1}, $KEYBOARD_RUNTIME->onServiceStartInputView(Landroid/inputmethodservice/InputMethodService;Landroid/view/inputmethod/EditorInfo;)V",
-            hookBeforeSuper = false,
-        )
-        hookOrAddOverride(
-            targetClass = latinIme,
-            methodName = "onUpdateSelection",
-            parameterTypes = listOf("I", "I", "I", "I", "I", "I"),
-            accessFlags = AccessFlags.PUBLIC.value,
-            registerCount = 7,
-            superCall = { superType -> "invoke-super/range {p0 .. p6}, $superType->onUpdateSelection(IIIIII)V" },
-            hookInvocation = "invoke-static {p0}, $KEYBOARD_RUNTIME->onServiceUpdateSelection(Landroid/inputmethodservice/InputMethodService;)V",
-            hookBeforeSuper = false,
-        )
-        hookOrAddOverride(
-            targetClass = latinIme,
-            methodName = "onFinishInputView",
-            parameterTypes = listOf("Z"),
-            accessFlags = AccessFlags.PUBLIC.value,
-            registerCount = 2,
-            superCall = { superType -> "invoke-super {p0, p1}, $superType->onFinishInputView(Z)V" },
-            hookInvocation = "invoke-static {}, $KEYBOARD_RUNTIME->onServiceFinishInputView()V",
             hookBeforeSuper = false,
         )
     }
