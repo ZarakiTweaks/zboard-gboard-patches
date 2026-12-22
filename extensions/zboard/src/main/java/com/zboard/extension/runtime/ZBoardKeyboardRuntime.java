@@ -531,9 +531,9 @@ public final class ZBoardKeyboardRuntime {
             // updates header children after initial layout.
             View hdr = state.mainHeaderArea != null ? state.mainHeaderArea.get() : null;
             if (hdr != null && hdr.isAttachedToWindow() && hdr.getVisibility() == View.VISIBLE) {
-                ZBoardUndoThemeHelper.applyRecursive(hdr, palette.dark);
                 applyHeaderTextColorRecursive(hdr, palette.dark ? 0xFFFFFFFF : 0xFF14171D);
             }
+            ZBoardUndoThemeHelper.applyRecursive(cachedRoot, palette.dark);
             return;
         }
 
@@ -641,7 +641,7 @@ public final class ZBoardKeyboardRuntime {
         }
         Object rawTag = view.getTag();
         if (rawTag instanceof String tag) {
-            if (tag.equals(".keyboard-header-area") && view.getHeight() > 0 && view.getHeight() < 320) {
+            if (tag.contains(".keyboard-header-area") && view.getHeight() > 0 && view.getHeight() < 480) {
                 state.mainHeaderArea = new WeakReference<>(view);
             }
             if (tag.equals(".keyboard-body-area") || tag.startsWith(".keyboard-body-area.")) {

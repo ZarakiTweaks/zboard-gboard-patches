@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-22T22:34:00",
-  "description": "### Z-Board v1.3.2\n\n* **Fix Crash on Launch**: Reverted the `LatinIME` `onStartInputView`/`onUpdateSelection`/`onFinishInputView` hooks that caused a crash against Gboard's obfuscated superclass `Leva`.\n* **Keeps all v1.2.3/v1.3.1 fixes**: Solid `#FFFFFF` **Undo**, **Redo**, **Paste**, **Copy**, **Cut**, and **Select all** with no double border, plus full Z-Board glass/blur/icons/fonts/emoji cards.",
-  "download_url": "https://github.com/ZarakiTweaks/zboard-gboard-patches/releases/download/v1.3.2/patches-1.3.2.mpp",
+  "created_at": "2026-12-22T22:41:00",
+  "description": "### Z-Board v1.3.3\n\n* **Broaden Header Strip Capture & Root Action Tinting**: Matched `.keyboard-header-area` with `contains(...)` and height `< 480` for high-DPI screens, and runs `ZBoardUndoThemeHelper.applyRecursive(cachedRoot, palette.dark)` during steady-state `preDraw` frames so **Undo**, **Redo**, **Paste**, **Copy**, **Cut**, and **Select all** stay solid `#FFFFFF` in Dark Mode.",
+  "download_url": "https://github.com/ZarakiTweaks/zboard-gboard-patches/releases/download/v1.3.3/patches-1.3.3.mpp",
   "signature_download_url": "",
-  "version": "1.3.2"
+  "version": "1.3.3"
 }
