@@ -98,8 +98,11 @@ public final class ZBoardUndoThemeHelper {
     private static void styleUndoView(View v, boolean isDark) {
         int solidColor = isDark ? DARK_ENABLED_FG : LIGHT_ENABLED_FG;
         ColorStateList fg = ColorStateList.valueOf(solidColor);
-        // Prevent double-dimming when Gboard disables the Undo/Redo button
+        // Prevent double-dimming on both the view and its immediate pill container
         v.setAlpha(1.0f);
+        if (v.getParent() instanceof View parent) {
+            parent.setAlpha(1.0f);
+        }
 
         if (v instanceof ImageView iv) {
             Drawable d = iv.getDrawable();
@@ -118,8 +121,6 @@ public final class ZBoardUndoThemeHelper {
             for (Drawable d : tv.getCompoundDrawables()) {
                 if (d != null) d.mutate().setTintList(fg);
             }
-            // Do NOT replace v.setBackground(...) on the inner TextView — that creates a double
-            // nested pill border inside Gboard's outer Undo pill.
         }
     }
 }

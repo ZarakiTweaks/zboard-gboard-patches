@@ -89,9 +89,13 @@ public final class ZBoardCalculatorStripController {
             sAnchorInfo = "Tier 3 (" + strip.getWidth() + "x" + strip.getHeight() + "px)";
 
             float d = strip.getResources().getDisplayMetrics().density;
-            TextView chip = existing instanceof TextView ? (TextView) existing : createCapsule(strip.getContext(), d);
+            ViewGroup host = findSafeOverlayHost(strip);
+            if (host == null) return;
+
+            View existingHost = host.findViewWithTag(CHIP_TAG);
+            TextView chip = existingHost instanceof TextView ? (TextView) existingHost : createCapsule(host.getContext(), d);
             if (chip.getParent() == null) {
-                strip.addView(chip, 0);
+                host.addView(chip);
             }
 
             ZBoardCalcCapsuleDrawable bg = chip.getBackground() instanceof ZBoardCalcCapsuleDrawable
@@ -101,15 +105,20 @@ public final class ZBoardCalculatorStripController {
             bg.configure(palette.isDark, isOled, accentColor, tier, contourEnabled, shimmerEnabled);
             chip.setBackground(bg);
             chip.setTextColor(bg.getRecommendedTextColor());
+            chip.setElevation(24f * d);
+            chip.setTranslationZ(24f * d);
 
             int padPx = Math.round(bg.getGlowPadPx());
-            chip.setPadding(padPx + Math.round(16f * d), padPx, padPx + Math.round(16f * d), padPx);
+            chip.setPadding(padPx + Math.round(16f * d), padPx + Math.round(4f * d),
+                    padPx + Math.round(16f * d), padPx + Math.round(4f * d));
 
             final String display = showEqualsPrefix ? "= " + result.formattedValue : result.formattedValue;
             final boolean changed = !display.contentEquals(chip.getText() == null ? "" : chip.getText());
             chip.setText(display);
             chip.setClickable(true);
             chip.setVisibility(View.VISIBLE);
+            chip.bringToFront();
+            positionOverCenter(chip, strip, host);
             if (changed) bg.triggerShimmerOnce();
 
             final String expr = result.sourceExpression;
@@ -137,6 +146,50 @@ public final class ZBoardCalculatorStripController {
         } catch (Throwable t) {
             Log.e("ZBoardCalc", "Calculator strip update failed", t);
         }
+    }
+
+    private static ViewGroup findSafeOverlayHost(ViewGroup strip) {
+        View cur = strip;
+        while (cur != null) {
+            if (cur instanceof android.widget.FrameLayout || cur instanceof android.widget.RelativeLayout) {
+                String cls = cur.getClass().getName();
+                if (!cls.contains("RecyclerView") && !(cur instanceof android.widget.AdapterView)) {
+                    return (ViewGroup) cur;
+                }
+            }
+            if (!(cur.getParent() instanceof View)) break;
+            cur = (View) cur.getParent();
+        }
+        String stripCls = strip.getClass().getName();
+        if (!stripCls.contains("RecyclerView") && !(strip instanceof android.widget.AdapterView)) {
+            return strip;
+        }
+        return null;
+    }
+
+    private static void positionOverCenter(TextView chip, ViewGroup strip, ViewGroup host) {
+        if (chip == null || strip == null || host == null) return;
+        if (host == strip) {
+            chip.setTranslationX(0f);
+            chip.setTranslationY(0f);
+            return;
+        }
+        host.post(() -> {
+            try {
+                int[] stripLoc = new int[2];
+                int[] hostLoc = new int[2];
+                strip.getLocationInWindow(stripLoc);
+                host.getLocationInWindow(hostLoc);
+                int cw = chip.getMeasuredWidth() > 0 ? chip.getMeasuredWidth() : chip.getWidth();
+                int ch = chip.getMeasuredHeight() > 0 ? chip.getMeasuredHeight() : chip.getHeight();
+                if (cw <= 0 || ch <= 0 || strip.getWidth() <= 0 || strip.getHeight() <= 0) return;
+                float targetX = (stripLoc[0] - hostLoc[0]) + (strip.getWidth() - cw) * 0.5f;
+                float targetY = (stripLoc[1] - hostLoc[1]) + (strip.getHeight() - ch) * 0.5f;
+                chip.setTranslationX(targetX);
+                chip.setTranslationY(targetY);
+            } catch (Throwable ignored) {
+            }
+        });
     }
 
     private static TextView createCapsule(Context context, float d) {
