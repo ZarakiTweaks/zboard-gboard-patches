@@ -1037,9 +1037,8 @@ public final class ZBoardKeyboardRuntime {
                             isTextEdit ? keyLine : keyLine * 0.9f,
                             isTextEdit ? keyGlow : keyGlow * 0.85f,
                             false, palette, density, state);
-                    int chipText = ZBoardCorrectionThemeHelper.ensureReadableTextColor(palette.primaryText, chipFill);
                     styleKeyContent(v, false, true, lettersUppercase, cfg, keyTypeface,
-                            chipText, palette.secondaryText, density, state);
+                            palette.primaryText, palette.secondaryText, density, state);
                     break;
                 }
 
@@ -1087,9 +1086,8 @@ public final class ZBoardKeyboardRuntime {
                     applyGlassKey(v, CouiGlassKeyDrawable.ROLE_CHIP,
                             palette.chipFill, palette.modifierActivatedFill,
                             999f, keyLine * 0.95f, keyGlow * 0.90f, false, palette, density, state);
-                    int menuText = ZBoardCorrectionThemeHelper.ensureReadableTextColor(palette.primaryText, palette.chipFill);
                     styleKeyContent(v, false, true, lettersUppercase, cfg, keyTypeface,
-                            menuText, palette.secondaryText, density, state);
+                            palette.primaryText, palette.secondaryText, density, state);
                     break;
 
                 case KIND_ACTION_KEY:
@@ -1103,6 +1101,9 @@ public final class ZBoardKeyboardRuntime {
                     break;
             }
         }
+        ZBoardUndoThemeHelper.forceTopStripContrast(root, palette.dark);
+        ZBoardUndoThemeHelper.applyRecursive(root, palette.dark);
+        refreshInlineCalculator();
     }
 
     private static void applyRootTopBreathingRoom(View root, float density, SessionState state) {

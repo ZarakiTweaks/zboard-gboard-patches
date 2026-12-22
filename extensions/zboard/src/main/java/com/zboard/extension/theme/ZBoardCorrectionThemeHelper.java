@@ -109,12 +109,25 @@ public final class ZBoardCorrectionThemeHelper {
      * Falls back to whichever of {@code #14171D} or {@code #F2F5FA} has higher contrast.
      */
     public static int ensureReadableTextColor(int text, int bg) {
-        if (contrastRatio(text, bg) >= 4.5) {
+        int opaqueBg = compositeOverDarkOrLight(bg, text);
+        if (contrastRatio(text, opaqueBg) >= 4.5) {
             return text;
         }
         int darkText = 0xFF14171D;
         int lightText = 0xFFF2F5FA;
-        return contrastRatio(darkText, bg) >= contrastRatio(lightText, bg) ? darkText : lightText;
+        return contrastRatio(darkText, opaqueBg) >= contrastRatio(lightText, opaqueBg) ? darkText : lightText;
+    }
+
+    private static int compositeOverDarkOrLight(int bg, int textHint) {
+        int a = (bg >>> 24) & 0xFF;
+        if (a == 255) return bg;
+        int base = relativeLuminance(textHint) > 0.5 ? 0xFF121418 : 0xFFF3F5F9;
+        float alpha = a / 255f;
+        float inv = 1f - alpha;
+        int r = Math.round(((bg >> 16) & 0xFF) * alpha + ((base >> 16) & 0xFF) * inv);
+        int g = Math.round(((bg >> 8) & 0xFF) * alpha + ((base >> 8) & 0xFF) * inv);
+        int b = Math.round((bg & 0xFF) * alpha + (base & 0xFF) * inv);
+        return (0xFF << 24) | (r << 16) | (g << 8) | b;
     }
 
     /** Pure-framework helper to blend an accent color onto a surface at given alpha. */
