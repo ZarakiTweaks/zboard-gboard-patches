@@ -70,21 +70,29 @@ public final class ZBoardUndoThemeHelper {
         CharSequence desc = v.getContentDescription();
         if (desc != null) {
             String d = desc.toString().toLowerCase();
-            if (d.contains("undo") || d.contains("redo")) return true;
+            if (isActionLabel(d)) return true;
         }
         if (v instanceof TextView tv && tv.getText() != null) {
             String t = tv.getText().toString().trim().toLowerCase();
-            if (t.equals("undo") || t.equals("redo")) return true;
+            if (t.equals("undo") || t.equals("redo") || t.equals("paste")
+                    || t.equals("copy") || t.equals("cut") || t.equals("select all")) {
+                return true;
+            }
         }
         int id = v.getId();
         if (id != View.NO_ID) {
             try {
                 String entry = v.getResources().getResourceEntryName(id).toLowerCase();
-                if (entry.contains("undo") || entry.contains("redo")) return true;
+                if (isActionLabel(entry)) return true;
             } catch (Resources.NotFoundException ignored) {
             }
         }
         return false;
+    }
+
+    private static boolean isActionLabel(String s) {
+        return s.contains("undo") || s.contains("redo")
+                || s.contains("paste") || s.contains("copy") || s.contains("cut");
     }
 
     private static void styleUndoView(View v, boolean isDark) {

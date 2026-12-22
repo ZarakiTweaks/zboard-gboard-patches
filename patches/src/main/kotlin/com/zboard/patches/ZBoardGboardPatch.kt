@@ -176,7 +176,7 @@ val zBoardUiPatch = patch(
             parameterTypes = listOf("I", "I", "I", "I", "I", "I"),
             accessFlags = AccessFlags.PUBLIC.value,
             registerCount = 7,
-            superCall = { superType -> "invoke-super {p0, p1, p2, p3, p4, p5, p6}, $superType->onUpdateSelection(IIIIII)V" },
+            superCall = { superType -> "invoke-super/range {p0 .. p6}, $superType->onUpdateSelection(IIIIII)V" },
             hookInvocation = "invoke-static {p0}, $KEYBOARD_RUNTIME->onServiceUpdateSelection(Landroid/inputmethodservice/InputMethodService;)V",
             hookBeforeSuper = false,
         )

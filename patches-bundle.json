@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-22T22:25:00",
-  "description": "### Z-Board v1.3.0\n\n* **Live Inline Calculator Wired**: Verified `Lcom/android/inputmethod/latin/LatinIME;` in Gboard `18.8.3.1022711984` `classes.dex` and hooked `onStartInputView`, `onUpdateSelection`, and `onFinishInputView` to drive `ZBoardCalculatorStripController` with live `getCurrentInputConnection()`. Shows the glowing full-stadium `ZBoardCalcCapsuleDrawable` pill directly in the keyboard header strip in WhatsApp, Telegram, Notes, and every app.\n* **Clean White Undo Pill & Correction Strip**: Keeps solid `#FFFFFF` text/arrow tint with no double border.",
-  "download_url": "https://github.com/ZarakiTweaks/zboard-gboard-patches/releases/download/v1.3.0/patches-1.3.0.mpp",
+  "created_at": "2026-12-22T22:29:00",
+  "description": "### Z-Board v1.3.1\n\n* **Fix Smali Patch Error**: Changed `invoke-super {p0, p1, p2, p3, p4, p5, p6}` to `invoke-super/range {p0 .. p6}` in `LatinIME.onUpdateSelection` hook (Dalvik/smali max 5 registers for non-range invoke).\n* **White Paste, Copy, Cut, Select All, Undo & Redo**: Expanded `ZBoardUndoThemeHelper` to force crisp solid `#FFFFFF` text and icon tint (`alpha = 1.0f`, no double border) across **Undo**, **Redo**, **Paste**, **Copy**, **Cut**, and **Select all**.",
+  "download_url": "https://github.com/ZarakiTweaks/zboard-gboard-patches/releases/download/v1.3.1/patches-1.3.1.mpp",
   "signature_download_url": "",
-  "version": "1.3.0"
+  "version": "1.3.1"
 }
