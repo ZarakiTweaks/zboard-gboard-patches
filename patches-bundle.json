@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-22T22:50:00",
-  "description": "### Z-Board v1.4.1\n\n* **Center Calculator Capsule**: Uses `Gravity.TOP | Gravity.CENTER_HORIZONTAL` in `FrameLayout` overlay hosts + synchronous measure/align so the glowing calculator capsule centers dead-on over the middle suggestion slot.\n* **Strip ForegroundColorSpans & Force White Header Text**: Removes `ForegroundColorSpan`s and forces `#FFFFFF` (`alpha = 1.0f`) on `TextView`s and `ImageView`s across the entire `InputView` header/suggestion/Undo/Paste/Copy/Cut strip.",
-  "download_url": "https://github.com/ZarakiTweaks/zboard-gboard-patches/releases/download/v1.4.1/patches-1.4.1.mpp",
+  "created_at": "2026-12-22T22:52:00",
+  "description": "### Z-Board v1.4.2\n\n* **Fix Build Error**: Fixed `applyTargets` `root` symbol in `ZBoardKeyboardRuntime.java`.\n* **Hide Center Toolbar/Sticker/GIF Icons While Showing Calculator Answer**: Sets inner strip children to `INVISIBLE` when the calculator capsule is visible (keeping left toolbox & right mic visible) and restores them to `VISIBLE` as soon as the answer hides.",
+  "download_url": "https://github.com/ZarakiTweaks/zboard-gboard-patches/releases/download/v1.4.2/patches-1.4.2.mpp",
   "signature_download_url": "",
-  "version": "1.4.1"
+  "version": "1.4.2"
 }

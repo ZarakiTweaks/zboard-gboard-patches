@@ -904,7 +904,7 @@ public final class ZBoardKeyboardRuntime {
             applyHeaderPadding(headerArea, cfg.sidePaddingDp, density, state);
             ZBoardUndoThemeHelper.forceHeaderContrast(headerArea, palette.dark);
         }
-        ZBoardUndoThemeHelper.applyRecursive(inputView, palette.dark);
+        ZBoardUndoThemeHelper.applyRecursive(root, palette.dark);
         refreshInlineCalculator();
         applyBodySidePadding(state, cfg.sidePaddingDp, density);
 

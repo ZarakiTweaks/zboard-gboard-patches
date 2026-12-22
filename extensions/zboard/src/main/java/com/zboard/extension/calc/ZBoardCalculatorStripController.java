@@ -78,6 +78,7 @@ public final class ZBoardCalculatorStripController {
             ZBoardCalculatorEngine.CalcResult result = ZBoardCalculatorEngine.evaluateTrailing(tailStr);
             if (result == null) {
                 sLastResult = "none";
+                restoreStripSiblings(strip);
                 if (existing != null) {
                     existing.setClickable(false);
                     existing.setVisibility(View.GONE);
@@ -125,6 +126,7 @@ public final class ZBoardCalculatorStripController {
             chip.setClickable(true);
             chip.setVisibility(View.VISIBLE);
             chip.bringToFront();
+            hideCenterStripSiblings(strip, chip);
             positionOverCenter(chip, strip, host);
             if (changed) bg.triggerShimmerOnce();
 
@@ -137,6 +139,7 @@ public final class ZBoardCalculatorStripController {
                 chip.animate().alpha(0f).setDuration(110L).withEndAction(() -> {
                     chip.setAlpha(1f);
                     chip.setVisibility(View.GONE);
+                    restoreStripSiblings(strip);
                 }).start();
             });
             chip.setOnLongClickListener(v -> {
@@ -152,6 +155,28 @@ public final class ZBoardCalculatorStripController {
             });
         } catch (Throwable t) {
             Log.e("ZBoardCalc", "Calculator strip update failed", t);
+        }
+    }
+
+    private static void hideCenterStripSiblings(ViewGroup strip, View chip) {
+        for (int i = 0, n = strip.getChildCount(); i < n; i++) {
+            View child = strip.getChildAt(i);
+            if (child == chip || CHIP_TAG.equals(child.getTag())) continue;
+            // Keep outer left toolbox and right mic buttons visible; hide inner center tools/suggestions
+            if (i > 0 && i < n - 1 && child.getVisibility() == View.VISIBLE) {
+                child.setTag(0x7A626301, Boolean.TRUE);
+                child.setVisibility(View.INVISIBLE);
+            }
+        }
+    }
+
+    private static void restoreStripSiblings(ViewGroup strip) {
+        for (int i = 0, n = strip.getChildCount(); i < n; i++) {
+            View child = strip.getChildAt(i);
+            if (Boolean.TRUE.equals(child.getTag(0x7A626301))) {
+                child.setTag(0x7A626301, null);
+                child.setVisibility(View.VISIBLE);
+            }
         }
     }
 
