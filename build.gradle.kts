@@ -1,1 +1,1 @@
-// Root build configuration for ColorOS 17 Gboard Morphe patches.
+// Root build configuration for Z-Board Gboard Morphe patches.

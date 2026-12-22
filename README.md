@@ -1,6 +1,6 @@
 # Z-Board (`zboard-gboard-patches`)
 
-**Z-Board** is a **100% offline, zero-AI Morphe patch fork** of `lunar-os/coloros17-gboard-patches` (v1.0.1, GPL-3.0) for Gboard (`com.google.android.inputmethod.latin`, primary target `18.8.3.1022711984-release-arm64-v8a`).
+**Z-Board** is a **100% offline, zero-AI Morphe patch bundle** for Gboard (`com.google.android.inputmethod.latin`, primary target `18.8.3.1022711984-release-arm64-v8a`).
 
 ## Add to Morphe Manager
 

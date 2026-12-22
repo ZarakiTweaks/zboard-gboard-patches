@@ -31,11 +31,11 @@ if [ ! -f "$ROOT/tools/dev.keystore" ]; then
   keytool -genkeypair -v \
     -keystore "$ROOT/tools/dev.keystore" \
     -storetype PKCS12 \
-    -storepass coloros17dev \
-    -keypass coloros17dev \
-    -alias coloros17 \
+    -storepass zboarddev \
+    -keypass zboarddev \
+    -alias zboard \
     -keyalg RSA -keysize 2048 -validity 10000 \
-    -dname "CN=ColorOS17 Gboard Dev, O=Local, C=US" >/dev/null 2>&1
+    -dname "CN=Z-Board17 Gboard Dev, O=Local, C=US" >/dev/null 2>&1
 fi
 
 echo "==> Tools ready:"
