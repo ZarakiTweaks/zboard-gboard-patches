@@ -481,6 +481,13 @@ public final class ZBoardKeyboardRuntime {
                 && state.appliedFontScalePct == cfg.keyFontScalePct
                 && state.appliedRootW == cachedRoot.getWidth()
                 && state.appliedRootH == cachedRoot.getHeight()) {
+            // Keep Undo pill and correction strip text crisp white even when Gboard dynamically
+            // updates header children after initial layout.
+            View hdr = state.mainHeaderArea != null ? state.mainHeaderArea.get() : null;
+            if (hdr != null && hdr.isAttachedToWindow() && hdr.getVisibility() == View.VISIBLE) {
+                ZBoardUndoThemeHelper.applyRecursive(hdr, palette.dark);
+                applyHeaderTextColorRecursive(hdr, palette.dark ? 0xFFFFFFFF : 0xFF14171D);
+            }
             return;
         }
 
