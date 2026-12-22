@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-22T23:23:00",
-  "description": "### Z-Board v1.4.8\n\n* **White Toolbox Menu Text & Icons**: Calls `ZBoardUndoThemeHelper.forceHeaderContrast(vg, palette.dark)` inside `styleAccessPointsPanel(...)` so **Settings**, **Theme**, **One-handed**, **Text editing**, **Translate**, **Floating**, **Resize**, **Emoji**, **Undo**, and the edit pencil all render crisp `#FFFFFF` in Dark Mode.",
-  "download_url": "https://github.com/ZarakiTweaks/zboard-gboard-patches/releases/download/v1.4.8/patches-1.4.8.mpp",
+  "created_at": "2026-12-22T23:24:00",
+  "description": "### Z-Board v1.4.9\n\n* **White Font Only in Toolbox Menu**: Changed `styleAccessPointsPanel(...)` to call `forceTextOnlyContrast(vg, palette.dark)` so Toolbox labels (`Settings`, `Theme`, `One-handed`, `Text editing`, `Translate`, `Floating`, `Resize`, `Emoji`) are crisp `#FFFFFF` without altering icon tints.",
+  "download_url": "https://github.com/ZarakiTweaks/zboard-gboard-patches/releases/download/v1.4.9/patches-1.4.9.mpp",
   "signature_download_url": "",
-  "version": "1.4.8"
+  "version": "1.4.9"
 }

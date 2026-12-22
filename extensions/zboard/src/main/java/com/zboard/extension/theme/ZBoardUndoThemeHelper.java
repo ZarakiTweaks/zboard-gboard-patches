@@ -116,6 +116,30 @@ public final class ZBoardUndoThemeHelper {
         }
     }
 
+    /** Forces crisp white/dark text color only (leaves icons untouched). */
+    public static void forceTextOnlyContrast(View view, boolean isDark) {
+        if (view == null || "zboard_calc_center_pill".equals(view.getTag()) || isDividerView(view)) return;
+        int solidColor = isDark ? DARK_ENABLED_FG : LIGHT_ENABLED_FG;
+        try {
+            if (view instanceof TextView tv) {
+                tv.setTextColor(solidColor);
+                tv.getPaint().setColor(solidColor);
+                tv.setAlpha(1.0f);
+                if (tv.getText() instanceof android.text.Spannable sp) {
+                    android.text.style.ForegroundColorSpan[] spans = sp.getSpans(0, sp.length(), android.text.style.ForegroundColorSpan.class);
+                    for (android.text.style.ForegroundColorSpan s : spans) {
+                        sp.removeSpan(s);
+                    }
+                }
+            } else if (view instanceof ViewGroup vg) {
+                for (int i = 0, n = vg.getChildCount(); i < n; i++) {
+                    forceTextOnlyContrast(vg.getChildAt(i), isDark);
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
     /** Forces crisp white/dark text and icon tint on all header/suggestion/action children. */
     public static void forceHeaderContrast(View view, boolean isDark) {
         if (view == null) return;
