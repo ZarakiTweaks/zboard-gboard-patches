@@ -85,7 +85,7 @@ public final class ZBoardUndoThemeHelper {
 
     private static void forceTopStripRecursive(View view, boolean isDark, int rootTopY, int rootH) {
         if (view == null || "zboard_calc_center_pill".equals(view.getTag())) return;
-        if (isDividerView(view)) return;
+        if (isDividerView(view) || isEmojiOrMediaView(view)) return;
         try {
             Object rawTag = view.getTag();
             if (rawTag instanceof String tag) {
@@ -122,7 +122,7 @@ public final class ZBoardUndoThemeHelper {
         int solidColor = isDark ? DARK_ENABLED_FG : LIGHT_ENABLED_FG;
         ColorStateList fg = ColorStateList.valueOf(solidColor);
         try {
-            if ("zboard_calc_center_pill".equals(view.getTag()) || isDividerView(view)) return;
+            if ("zboard_calc_center_pill".equals(view.getTag()) || isDividerView(view) || isEmojiOrMediaView(view)) return;
             view.setAlpha(1.0f);
             if (view instanceof TextView tv) {
                 tv.setTextColor(solidColor);
@@ -148,6 +148,31 @@ public final class ZBoardUndoThemeHelper {
             }
         } catch (Throwable ignored) {
         }
+    }
+
+    private static boolean isEmojiOrMediaView(View v) {
+        String cls = v.getClass().getName().toLowerCase();
+        if (cls.contains("emoji") || cls.contains("sticker") || cls.contains("gif")) {
+            return true;
+        }
+        Object rawTag = v.getTag();
+        if (rawTag instanceof String tag) {
+            String lower = tag.toLowerCase();
+            if (lower.contains("emoji") || lower.contains("sticker") || lower.contains("gif")) {
+                return true;
+            }
+        }
+        int id = v.getId();
+        if (id != View.NO_ID) {
+            try {
+                String entry = v.getResources().getResourceEntryName(id).toLowerCase();
+                if (entry.contains("emoji") || entry.contains("sticker") || entry.contains("gif")) {
+                    return true;
+                }
+            } catch (Resources.NotFoundException ignored) {
+            }
+        }
+        return false;
     }
 
     private static boolean isDividerView(View v) {

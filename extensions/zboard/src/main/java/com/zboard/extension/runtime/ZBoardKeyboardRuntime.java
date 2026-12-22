@@ -862,7 +862,14 @@ public final class ZBoardKeyboardRuntime {
             ZBoardPrefs.Config cfg,
             ZBoardPalette palette,
             float density) {
-        float keyRadiusPx = cfg.keyCornerDp * density;
+        boolean circleKeys = false;
+        try {
+            circleKeys = root.getContext()
+                    .getSharedPreferences(ZBoardPrefs.PREFS_NAME, Context.MODE_PRIVATE)
+                    .getBoolean("circle_keys", false);
+        } catch (Throwable ignored) {
+        }
+        float keyRadiusPx = circleKeys ? 999f : (cfg.keyCornerDp * density);
         boolean keyContour = cfg.contourEnabled && cfg.keyContourEnabled;
         float keyLine = keyContour ? palette.keyContourLineAlpha : 0f;
         float keyGlow = keyContour ? palette.keyInnerGlowAlpha : 0f;
