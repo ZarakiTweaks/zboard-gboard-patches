@@ -88,37 +88,30 @@ public final class ZBoardUndoThemeHelper {
     }
 
     private static void styleUndoView(View v, boolean isDark) {
-        ColorStateList fg = createForegroundStateList(isDark);
+        int solidColor = isDark ? DARK_ENABLED_FG : LIGHT_ENABLED_FG;
+        ColorStateList fg = ColorStateList.valueOf(solidColor);
         // Prevent double-dimming when Gboard disables the Undo/Redo button
         v.setAlpha(1.0f);
 
         if (v instanceof ImageView iv) {
             Drawable d = iv.getDrawable();
             if (d != null) d.clearColorFilter();
+            iv.clearColorFilter();
             iv.setImageTintMode(PorterDuff.Mode.SRC_IN);
             iv.setImageTintList(fg);
         }
 
         if (v instanceof TextView tv) {
-            tv.setTextColor(fg);
+            tv.setTextColor(solidColor);
+            tv.setAlpha(1.0f);
             for (Drawable d : tv.getCompoundDrawablesRelative()) {
                 if (d != null) d.mutate().setTintList(fg);
             }
             for (Drawable d : tv.getCompoundDrawables()) {
                 if (d != null) d.mutate().setTintList(fg);
             }
-            float density = v.getResources().getDisplayMetrics().density;
-            GradientDrawable bg = new GradientDrawable();
-            bg.setShape(GradientDrawable.RECTANGLE);
-            bg.setCornerRadius(14f * density);
-            boolean enabled = v.isEnabled();
-            bg.setColor(isDark
-                    ? (enabled ? DARK_ENABLED_BG : DARK_DISABLED_BG)
-                    : (enabled ? LIGHT_ENABLED_BG : LIGHT_DISABLED_BG));
-            bg.setStroke(Math.max(1, Math.round(density)), isDark
-                    ? (enabled ? DARK_ENABLED_BORDER : DARK_DISABLED_BORDER)
-                    : (enabled ? LIGHT_ENABLED_BORDER : LIGHT_DISABLED_BORDER));
-            v.setBackground(bg);
+            // Do NOT replace v.setBackground(...) on the inner TextView — that creates a double
+            // nested pill border inside Gboard's outer Undo pill.
         }
     }
 }
