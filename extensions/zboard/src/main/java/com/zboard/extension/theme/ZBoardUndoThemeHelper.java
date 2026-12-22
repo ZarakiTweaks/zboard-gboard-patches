@@ -66,23 +66,44 @@ public final class ZBoardUndoThemeHelper {
         }
     }
 
-    /** Walks root and forces crisp white/dark text & icons on any header/candidate/suggestion/clipboard strip. */
+    /**
+     * Walks root and forces crisp white/dark text & icons on any header/candidate/suggestion/clipboard
+     * strip AND on any view located in the top 20% header band of InputView.
+     */
     public static void forceTopStripContrast(View root, boolean isDark) {
         if (root == null) return;
+        int rootH = root.getHeight();
+        int[] rootLoc = new int[2];
+        if (rootH > 0) root.getLocationInWindow(rootLoc);
+        forceTopStripRecursive(root, isDark, rootLoc[1], rootH);
+    }
+
+    private static void forceTopStripRecursive(View view, boolean isDark, int rootTopY, int rootH) {
+        if (view == null || "zboard_calc_center_pill".equals(view.getTag())) return;
         try {
-            Object rawTag = root.getTag();
+            Object rawTag = view.getTag();
             if (rawTag instanceof String tag) {
                 String lower = tag.toLowerCase();
                 if (lower.contains("header") || lower.contains("candidate")
                         || lower.contains("suggestion") || lower.contains("proactive")
                         || lower.contains("clipboard")) {
-                    forceHeaderContrast(root, isDark);
+                    forceHeaderContrast(view, isDark);
                     return;
                 }
             }
-            if (root instanceof ViewGroup vg) {
+            if (rootH > 0 && view.getVisibility() == View.VISIBLE
+                    && (view instanceof TextView || view instanceof ImageView)) {
+                int[] loc = new int[2];
+                view.getLocationInWindow(loc);
+                int relBottom = (loc[1] + view.getHeight()) - rootTopY;
+                if (relBottom > 0 && relBottom <= rootH * 0.22f) {
+                    forceHeaderContrast(view, isDark);
+                    return;
+                }
+            }
+            if (view instanceof ViewGroup vg) {
                 for (int i = 0, n = vg.getChildCount(); i < n; i++) {
-                    forceTopStripContrast(vg.getChildAt(i), isDark);
+                    forceTopStripRecursive(vg.getChildAt(i), isDark, rootTopY, rootH);
                 }
             }
         } catch (Throwable ignored) {
@@ -95,8 +116,11 @@ public final class ZBoardUndoThemeHelper {
         int solidColor = isDark ? DARK_ENABLED_FG : LIGHT_ENABLED_FG;
         ColorStateList fg = ColorStateList.valueOf(solidColor);
         try {
+            if ("zboard_calc_center_pill".equals(view.getTag())) return;
+            view.setAlpha(1.0f);
             if (view instanceof TextView tv) {
                 tv.setTextColor(solidColor);
+                tv.getPaint().setColor(solidColor);
                 tv.setAlpha(1.0f);
                 if (tv.getText() instanceof android.text.Spannable sp) {
                     android.text.style.ForegroundColorSpan[] spans = sp.getSpans(0, sp.length(), android.text.style.ForegroundColorSpan.class);
