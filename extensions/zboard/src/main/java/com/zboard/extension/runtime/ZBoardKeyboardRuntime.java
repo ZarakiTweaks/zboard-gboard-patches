@@ -1937,6 +1937,10 @@ public final class ZBoardKeyboardRuntime {
                         ? Math.max(75, Math.round(cfg.keyFontScalePct * 0.90f))
                         : cfg.keyFontScalePct;
                 applyKeyFontScale(tv, effectiveScalePct, state);
+                if (circleKeys) {
+                    tv.setGravity(android.view.Gravity.CENTER);
+                    tv.setIncludeFontPadding(false);
+                }
             }
             if (forceTextColors) {
                 int color = isSubLabel ? secondaryColor : primaryColor;

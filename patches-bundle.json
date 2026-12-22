@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-23T00:15:00",
-  "description": "### Z-Board v1.5.1\n\n* **True Circle Keys**: Uses `CouiGlassKeyDrawable.ROLE_CIRCLE_PILL` for letter keys when **Circle** key style is selected (instead of tall rounded ovals).\n* **Optimized Circle Key Typography**: Scales letter key font size to `90%` (min `75%`) in **Circle** style so letters stay centered inside the circle.\n* **Auto-Hide Number Hints in Circle Mode**: Automatically hides top-row `1–0` corner sub-labels when **Circle** key style is active so they never clip on rounded edges.",
-  "download_url": "https://github.com/ZarakiTweaks/zboard-gboard-patches/releases/download/v1.5.1/patches-1.5.1.mpp",
+  "created_at": "2026-12-23T00:20:00",
+  "description": "### Z-Board v1.5.2\n\n* **Fix Missing Color Emojis in Emoji Row**: Skips `BitmapDrawable` images inside `ZBoardUndoThemeHelper.forceHeaderContrast(...)` so `SRC_IN` white tinting never turns color emojis, stickers, or thumbnails solid white/blank.\n* **Center Letters Inside Circle Keys**: Applies `Gravity.CENTER` and `includeFontPadding = false` to letter `TextView`s when **Circle** key style is active so every letter aligns dead-center inside its circle.",
+  "download_url": "https://github.com/ZarakiTweaks/zboard-gboard-patches/releases/download/v1.5.2/patches-1.5.2.mpp",
   "signature_download_url": "",
-  "version": "1.5.1"
+  "version": "1.5.2"
 }

@@ -136,6 +136,8 @@ public final class ZBoardUndoThemeHelper {
                 }
             } else if (view instanceof ImageView iv) {
                 Drawable d = iv.getDrawable();
+                // Never tint BitmapDrawable (color emojis, stickers, GIFs, clipboard thumbnails)
+                if (d instanceof android.graphics.drawable.BitmapDrawable) return;
                 if (d != null) d.clearColorFilter();
                 iv.clearColorFilter();
                 iv.setImageTintMode(PorterDuff.Mode.SRC_IN);
