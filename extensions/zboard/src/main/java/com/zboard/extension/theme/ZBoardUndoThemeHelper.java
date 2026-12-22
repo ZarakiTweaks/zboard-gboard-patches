@@ -17,9 +17,9 @@ import android.widget.TextView;
  * Non-destructive: never modifies OnClickListener, clickable, focusable, or enabled.
  */
 public final class ZBoardUndoThemeHelper {
-    // Dark / OLED / Auto-Dark
-    public static final int DARK_ENABLED_FG = 0xFFF2F5FA;
-    public static final int DARK_DISABLED_FG = 0xFF9AA4B2;
+    // Dark / OLED / Auto-Dark (white for high visibility)
+    public static final int DARK_ENABLED_FG = 0xFFFFFFFF;
+    public static final int DARK_DISABLED_FG = 0xFFDCE2EC;
     public static final int DARK_ENABLED_BG = 0xFF2E3440;
     public static final int DARK_DISABLED_BG = 0xFF1F242D;
     public static final int DARK_ENABLED_BORDER = 0x38FFFFFF;

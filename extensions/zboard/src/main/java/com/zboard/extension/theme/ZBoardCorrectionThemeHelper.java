@@ -54,7 +54,7 @@ public final class ZBoardCorrectionThemeHelper {
             true,
             0xE61E2128, 0xF01E2128, 0x1FFFFFFF,
             0xFF2C3038, 0x24FFFFFF, 0x33FFFFFF,
-            0xFFF2F5FA, 0xFFC4CCD8, 0xFF9BA5B5,
+            0xFFFFFFFF, 0xFFE6ECF5, 0xFFD0D7E2,
             0xF222262E, 0x29FFFFFF, 0xFF121418, 0xFF1C1F26
     );
 
@@ -62,7 +62,7 @@ public final class ZBoardCorrectionThemeHelper {
             true,
             0xFF000000, 0xFF000000, 0x26FFFFFF,
             0xFF111317, 0x26FFFFFF, 0x33FFFFFF,
-            0xFFF2F5FA, 0xFFC4CCD8, 0xFF9BA5B5,
+            0xFFFFFFFF, 0xFFE6ECF5, 0xFFD0D7E2,
             0xFF0A0C0F, 0x29FFFFFF, 0xFF000000, 0xFF111317
     );
 

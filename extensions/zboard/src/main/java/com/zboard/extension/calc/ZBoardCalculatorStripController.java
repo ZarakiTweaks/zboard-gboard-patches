@@ -4,6 +4,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.text.InputType;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
@@ -111,11 +112,11 @@ public final class ZBoardCalculatorStripController {
             chip.setVisibility(View.VISIBLE);
             if (changed) bg.triggerShimmerOnce();
 
-            final String expr = result.expression;
+            final String expr = result.sourceExpression;
             final String val = result.formattedValue;
             chip.setOnClickListener(v -> {
                 v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-                ic.deleteSurroundingText(expr.length(), 0);
+                ic.deleteSurroundingText(result.sourceLength, 0);
                 ic.commitText(val, 1);
                 chip.animate().alpha(0f).setDuration(110L).withEndAction(() -> {
                     chip.setAlpha(1f);
@@ -133,8 +134,8 @@ public final class ZBoardCalculatorStripController {
                 chip.postDelayed(() -> chip.setText(display), 900L);
                 return true;
             });
-        } catch (Throwable ignored) {
-            // Never abort Gboard's native text correction or cursor updates.
+        } catch (Throwable t) {
+            Log.e("ZBoardCalc", "Calculator strip update failed", t);
         }
     }
 

@@ -187,7 +187,7 @@ public final class ZBoardSettingsActivity extends Activity {
 
         // Inline text field for testing live keyboard changes
         EditText testInput = new EditText(this);
-        testInput.setHint("Tap here to test your live keyboard...");
+        testInput.setHint("Type any message or math expression");
         testInput.setHintTextColor(uiDark ? 0x66FFFFFF : 0x66000000);
         testInput.setTextColor(uiDark ? 0xE6FFFFFF : 0xE6000000);
         testInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
@@ -237,7 +237,7 @@ public final class ZBoardSettingsActivity extends Activity {
         addDownloadRow(fontsCard, "Outfit (OFL · 111 KB)", "outfit",
                 "https://raw.githubusercontent.com/google/fonts/main/ofl/outfit/Outfit%5Bwght%5D.ttf", false, fontPreview);
         addDivider(fontsCard);
-        addDownloadRow(fontsCard, "Inter (OFL · 877 KB)", "inter",
+        addDownloadRow(fontsCard, "Inter — iOS SF Pro Style (OFL · 877 KB)", "inter",
                 "https://raw.githubusercontent.com/google/fonts/main/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf", false, fontPreview);
         addDivider(fontsCard);
         addDownloadRow(fontsCard, "Plus Jakarta Sans (OFL · 176 KB)", "plusjakartasans",
@@ -246,11 +246,17 @@ public final class ZBoardSettingsActivity extends Activity {
         addDownloadRow(fontsCard, "Space Grotesk (OFL · 137 KB)", "spacegrotesk",
                 "https://raw.githubusercontent.com/google/fonts/main/ofl/spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf", false, fontPreview);
         addDivider(fontsCard);
-        addDownloadRow(fontsCard, "JetBrains Mono (OFL · 187 KB)", "jetbrainsmono",
+        addDownloadRow(fontsCard, "JetBrains Mono — iOS SF Mono Style (OFL · 187 KB)", "jetbrainsmono",
                 "https://raw.githubusercontent.com/google/fonts/main/ofl/jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf", false, fontPreview);
         addDivider(fontsCard);
-        addDownloadRow(fontsCard, "Nunito (OFL · 277 KB)", "nunito",
+        addDownloadRow(fontsCard, "Nunito — iOS SF Rounded Style (OFL · 277 KB)", "nunito",
                 "https://raw.githubusercontent.com/google/fonts/main/ofl/nunito/Nunito%5Bwght%5D.ttf", false, fontPreview);
+        addDivider(fontsCard);
+        addInfoActionRow(fontsCard, "iOS SF Pro / SF Rounded (Custom)", "Import .ttf/.otf/.zip or HTTPS URL", "Import / URL");
+        addDivider(fontsCard);
+        addInfoActionRow(fontsCard, "+ Import Font (.ttf / .otf / .zip)", "Select a local font or Magisk module zip", "Import");
+        addDivider(fontsCard);
+        addInfoActionRow(fontsCard, "+ Download Font from URL", "Direct HTTPS link to .ttf, .otf, or .zip", "URL");
 
         // 2b. Emoji Style Packs
         addSectionHeader("Emoji Style Packs");
@@ -275,50 +281,43 @@ public final class ZBoardSettingsActivity extends Activity {
         addDivider(emojiCard);
         addDownloadRow(emojiCard, "Noto Color Emoji 2D (CBDT · 10.7 MB)", "noto2d",
                 "https://raw.githubusercontent.com/googlefonts/noto-emoji/main/2D/fonts/NotoColorEmoji.ttf", true, emojiPreview);
+        addDivider(emojiCard);
+        addInfoActionRow(emojiCard, "iOS Emoji Style", "Use CBDT/COLR .ttf or Magisk .zip", "Import / URL");
+        addDivider(emojiCard);
+        addInfoActionRow(emojiCard, "Samsung One UI Emoji", "Use CBDT/COLR .ttf or Magisk .zip", "Import / URL");
+        addDivider(emojiCard);
+        addInfoActionRow(emojiCard, "OnePlus / ColorOS Emoji", "Use CBDT/COLR .ttf or Magisk .zip", "Import / URL");
+        addDivider(emojiCard);
+        addInfoActionRow(emojiCard, "+ Import Emoji Pack (.ttf / .otf / .zip)", "Select a local emoji pack or Magisk zip", "Import");
+        addDivider(emojiCard);
+        addInfoActionRow(emojiCard, "+ Download from HTTPS URL", "Direct HTTPS link to .ttf, .otf, or .zip", "URL");
 
-        // 2c. Inline Calculator (live full-stadium contour glow capsule preview)
+        // 2c. Inline Calculator (clean settings only — live capsule renders inside keyboard center slot)
         addSectionHeader("Inline Calculator");
         LinearLayout calcCard = addGroupCard();
-        LinearLayout previewRow = new LinearLayout(this);
-        previewRow.setGravity(Gravity.CENTER);
-        previewRow.setPadding(dp(20), dp(14), dp(20), dp(14));
-        TextView calcPreview = new TextView(this);
-        ZBoardCalcCapsuleDrawable capDrawable = new ZBoardCalcCapsuleDrawable(density);
-        capDrawable.configure(uiDark, false, accentColor, cfg.visualTier, cfg.contourEnabled, true);
-        int gPad = Math.round(capDrawable.getGlowPadPx());
-        calcPreview.setText("= 99");
-        calcPreview.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
-        calcPreview.setTypeface(fontSemiBold);
-        calcPreview.setTextColor(capDrawable.getRecommendedTextColor());
-        calcPreview.setGravity(Gravity.CENTER);
-        calcPreview.setPadding(gPad + dp(18), gPad + dp(6), gPad + dp(18), gPad + dp(6));
-        calcPreview.setBackground(capDrawable);
-        calcPreview.setOnClickListener(v -> capDrawable.triggerShimmerOnce());
-        previewRow.addView(calcPreview);
-        calcCard.addView(previewRow);
+        addSwitchRow(calcCard, "Inline Calculator",
+                "Solve math expressions live in the keyboard's center suggestion slot",
+                true, v -> saveBool("inline_calculator_enabled", v, false));
         addDivider(calcCard);
         addSwitchRow(calcCard, "Capsule Contour Glow",
-                "Full-stadium AGSL SDF glow halo on calculator results",
-                cfg.contourEnabled, v -> {
-                    capDrawable.configure(uiDark, false, accentColor, cfg.visualTier, v, true);
-                    saveBool(ZBoardPrefs.KEY_CONTOUR_ENABLED, v, false);
-                });
+                "Glowing rounded capsule around calculator results",
+                cfg.contourEnabled, v -> saveBool(ZBoardPrefs.KEY_CONTOUR_ENABLED, v, false));
         addDivider(calcCard);
-        TextView testCalcBtn = new TextView(this);
-        testCalcBtn.setText("Test 98+1=");
-        testCalcBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
-        testCalcBtn.setTypeface(fontMedium);
-        testCalcBtn.setTextColor(accentColor);
-        testCalcBtn.setGravity(Gravity.CENTER);
-        testCalcBtn.setPadding(dp(20), dp(13), dp(20), dp(13));
-        testCalcBtn.setOnClickListener(v -> {
-            testInput.setText("98+1=");
-            testInput.setSelection(5);
-            testInput.requestFocus();
-            capDrawable.triggerShimmerOnce();
-            Toast.makeText(this, "Preview: 98+1= -> = 99", Toast.LENGTH_SHORT).show();
-        });
-        calcCard.addView(testCalcBtn);
+        addSwitchRow(calcCard, "Glow Shimmer on Result",
+                "Brief light sweep when an answer appears in Full Luminous mode",
+                true, v -> saveBool("calc_glow_shimmer", v, false));
+        addDivider(calcCard);
+        addSwitchRow(calcCard, "Show \"=\" Prefix",
+                "Display '=' before the calculated answer",
+                true, v -> saveBool("calc_show_equals_prefix", v, false));
+        addDivider(calcCard);
+        addSwitchRow(calcCard, "Group Thousands (Commas)",
+                "Format large answers like 1,250.5 instead of 1250.5",
+                false, v -> saveBool("calc_group_thousands", v, false));
+        addDivider(calcCard);
+        addSwitchRow(calcCard, "Haptic Tick on Tap / Copy",
+                "Subtle vibration when inserting or copying a result",
+                true, v -> saveBool("calc_haptic_on_tap", v, false));
 
         // 2d. Z-Board Style & Layout
         addSectionHeader("Style & layout");
@@ -884,6 +883,44 @@ public final class ZBoardSettingsActivity extends Activity {
             int b = Math.round(Color.blue(c0) + (Color.blue(c1) - Color.blue(c0)) * t);
             return Color.argb(a, r, g, b);
         }
+    }
+
+    private void addInfoActionRow(LinearLayout card, String title, String subtitle, String actionLabel) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(20), dp(12), dp(20), dp(12));
+
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.VERTICAL);
+
+        TextView t = new TextView(this);
+        t.setText(title);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        t.setTypeface(fontRegular);
+        t.setTextColor(uiDark ? 0xE6FFFFFF : 0xE6000000);
+        texts.addView(t);
+
+        if (subtitle != null && !subtitle.isEmpty()) {
+            TextView s = new TextView(this);
+            s.setText(subtitle);
+            s.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+            s.setTypeface(fontRegular);
+            s.setTextColor(uiDark ? 0x80FFFFFF : 0x80000000);
+            s.setPadding(0, dp(2), 0, 0);
+            texts.addView(s);
+        }
+
+        row.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView btn = new TextView(this);
+        btn.setText(actionLabel);
+        btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        btn.setTypeface(fontMedium);
+        btn.setTextColor(accentColor);
+        btn.setPadding(dp(10), dp(6), dp(10), dp(6));
+        row.addView(btn);
+        card.addView(row);
     }
 
     private void addDownloadRow(LinearLayout card, String label, String packId,

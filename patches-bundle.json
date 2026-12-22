@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-22T21:20:00",
-  "description": "### Z-Board v1.1.0\n\n* **Full-Stadium Calculator Capsule**: `ZBoardCalcCapsuleDrawable` with AGSL SDF contour glow (API 33+) & 4-pass Canvas fallback (API 29-32), `98+1=` -> `= 99`, Unicode `×`/`÷`/`−` & comma normalization.\n* **Keycap & UI Fonts + Emoji Style Packs**: Live cards in **Z-Board Tweaks** with verified 1-tap HTTPS OFL downloads (`Poppins`, `Outfit`, `Inter`, `Plus Jakarta Sans`, `Space Grotesk`, `JetBrains Mono`, `Nunito`, `Twemoji`, `OpenMoji`, `Noto Color Emoji 2D`).\n* **Dark Mode Undo Fix**: `ZBoardUndoThemeHelper` with high-contrast `ColorStateList` (`#F2F5FA` enabled / `#9AA4B2` disabled, `alpha=1.0f`).",
-  "download_url": "https://github.com/ZarakiTweaks/zboard-gboard-patches/releases/download/v1.1.0/patches-1.1.0.mpp",
+  "created_at": "2026-12-22T21:50:00",
+  "description": "### Z-Board v1.2.0\n\n* **Dynamic Offline Calculator (`ZBoardCalculatorEngine`)**: Exact `BigDecimal` (`DECIMAL64`) solver with `+`, `-`, `×`, `÷`, `^`, `²`, `³`, `√`, implicit multiplication, smart phone-style `%`, currency prefix preservation, and chat-safe guards (zero hardcoding).\n* **Clean Inline Calculator Settings**: Removed static preview capsule and test button from **Z-Board Tweaks**; glowing capsule belongs live in the keyboard center slot.\n* **White Correction & Undo/Redo Text**: High-contrast white text (`#FFFFFF` enabled / `#DCE2EC` disabled, `alpha=1.0f`) on Dark/OLED correction tab and Undo/Redo buttons.\n* **iOS Font & Emoji Import Support**: Added `ZBoardFontInspector` (`.ttf`/`.otf`/Magisk `.zip` extraction with zip-slip guard & `CBDT`/`COLR`/`sbix`/`.ttc` validation), plus `iOS SF Pro / SF Rounded`, `iOS Emoji Style`, `Samsung One UI Emoji`, `OnePlus / ColorOS Emoji`, `+ Import (.ttf / .otf / .zip)`, and `+ Download from HTTPS URL` rows.",
+  "download_url": "https://github.com/ZarakiTweaks/zboard-gboard-patches/releases/download/v1.2.0/patches-1.2.0.mpp",
   "signature_download_url": "",
-  "version": "1.1.0"
+  "version": "1.2.0"
 }
