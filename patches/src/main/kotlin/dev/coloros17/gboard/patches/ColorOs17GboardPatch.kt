@@ -32,8 +32,8 @@ private const val POPUP_RUNTIME =
 
 @Suppress("unused")
 val colorOs17UiPatch = patch(
-    name = "ColorOS 17 UI & Glass",
-    description = "Transforms Gboard with ColorOS 17 frosted glass backdrop blur, luminous top/bottom contour glow, dynamic wallpaper Monet Enter accent, 120fps spring key press & neighbor glow animations, minimal monochrome key popups, ColorOS icons & typography, full sub-panel glass theming, optional O-Haptics, and a live customization screen. Works standalone or stacked alongside jasonwu1994/Gboard-patches.",
+    name = "Z-Board UI & Glass",
+    description = "Z-Board frosted glass backdrop blur, luminous top/bottom contour glow, rounded top corners, seamless gesture bar, dynamic Monet Enter accent, ColorOS outline icons, minimal monochrome key popups, full sub-panel styling, glitch fixes, and the Z-Board Tweaks settings page. If stacking with jasonwu1994/Gboard-patches, disable its Frosted Glass & Rounded Panel patches.",
     default = true,
 ) {
     compatibleWith(Constants.COMPATIBILITY_GBOARD)

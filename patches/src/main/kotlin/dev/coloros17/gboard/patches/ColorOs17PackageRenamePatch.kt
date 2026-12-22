@@ -8,8 +8,8 @@ import org.w3c.dom.Element
 import org.w3c.dom.Node
 
 private const val ANDROID_NS = "http://schemas.android.com/apk/res/android"
-private const val DEFAULT_RENAMED_PACKAGE = "dev.coloros17.gboard"
-private const val DEFAULT_DISPLAY_NAME = "Gboard ColorOS 17"
+private const val DEFAULT_RENAMED_PACKAGE = "com.zboard.gboard"
+private const val DEFAULT_DISPLAY_NAME = "Z-Board"
 private val PACKAGE_NAME_REGEX = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$")
 private val SETTINGS_XML_FILES = listOf(
     "res/xml/settings.xml",
@@ -22,8 +22,8 @@ private val SETTINGS_XML_FILES = listOf(
  */
 @Suppress("unused")
 val colorOs17PackageRenamePatch = patch(
-    name = "Package Rename",
-    description = "Renames Gboard's package and display name so it installs side-by-side alongside preinstalled system Gboard on non-root devices. Disable if root-mounting or using another Package Rename patch.",
+    name = "Z-Board Package Rename",
+    description = "Renames Gboard's package and display name (default: com.zboard.gboard / Z-Board) for non-root side-by-side installation. Disable if root-mounting.",
     default = true,
 ) {
     compatibleWith(Constants.COMPATIBILITY_GBOARD)

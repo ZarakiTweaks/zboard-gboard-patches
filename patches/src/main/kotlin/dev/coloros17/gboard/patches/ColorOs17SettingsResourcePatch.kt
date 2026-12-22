@@ -9,8 +9,8 @@ import org.w3c.dom.Node
 private const val ANDROID_NS = "http://schemas.android.com/apk/res/android"
 private const val SETTINGS_ACTIVITY_CLASS =
     "dev.coloros17.gboard.extension.settings.ColorOs17SettingsActivity"
-private const val SETTINGS_ENTRY_KEY = "coloros17_ui_settings_entry"
-private const val SETTINGS_ENTRY_TITLE = "ColorOS 17 UI"
+private const val SETTINGS_ENTRY_KEY = "zboard_tweaks_settings_entry"
+private const val SETTINGS_ENTRY_TITLE = "Z-Board Tweaks"
 private const val HEADER_PREFERENCE_TAG =
     "com.google.android.libraries.inputmethod.settings.widget.HeaderPreference"
 private const val RATE_US_PREFERENCE_TAG =
@@ -26,7 +26,7 @@ private val SETTINGS_XML_PATHS = listOf(
  * jasonwu1994/Gboard-patches' "Patches" entry and "Package Rename").
  */
 internal val colorOs17SettingsResourcePatch = patch(
-    description = "Registers the ColorOS 17 UI Settings screen inside Gboard Settings.",
+    description = "Registers the Z-Board Tweaks Settings screen inside Gboard Settings.",
 ) {
     compatibleWith(Constants.COMPATIBILITY_GBOARD)
 

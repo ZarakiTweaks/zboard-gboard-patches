@@ -1,4 +1,4 @@
-rootProject.name = "coloros17-gboard-patches"
+rootProject.name = "zboard-gboard-patches"
 
 pluginManagement {
     repositories {

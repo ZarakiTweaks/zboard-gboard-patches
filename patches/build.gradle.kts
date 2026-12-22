@@ -9,14 +9,14 @@ plugins {
     alias(libs.plugins.animalsniffer)
 }
 
-group = "dev.coloros17.gboard"
+group = "com.zboard.gboard"
 
 patches {
     about {
-        name = "ColorOS 17 Gboard Patches"
-        description = "ColorOS 17 frosted glass, luminous contour glow, dynamic Monet Enter accent, and 120fps touch motion patches for Gboard."
-        source = "https://github.com/lunar-os/coloros17-gboard-patches"
-        author = "lunar-os"
+        name = "Z-Board Gboard Patches"
+        description = "Offline, zero-AI frosted glass, OnePlus spring motion & O-Haptics, inline calculator, custom fonts & emoji packs, and Z-Board Tweaks for Gboard."
+        source = "https://github.com/ZarakiTweaks/zboard-gboard-patches"
+        author = "ZarakiTweaks"
         contact = "na"
         website = "na"
         license = "GPLv3"

@@ -8,6 +8,14 @@
 # Keep everything except the Kotlin standard library, which R8 then trims to what extension code
 # uses. Listing only your extension packages here would also shrink other libraries, but a package
 # missing from that list is removed without any build error.
--keep class !kotlin.**,!kotlinx.**,** {
+-keep class dev.coloros17.gboard.extension.** {
     *;
 }
+-keep class com.zboard.extension.** {
+    *;
+}
+-keepclassmembers enum com.zboard.extension.** {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+-dontwarn androidx.annotation.**

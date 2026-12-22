@@ -10,6 +10,9 @@ tools/
 *.apkm
 *.mpp
 *.mpe
+*.ttf
+*.otf
+morphe-signing.key
 *.keystore
 *.jks
 *.png
