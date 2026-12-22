@@ -27,6 +27,11 @@ public final class ZBoardConfig {
     public boolean monetEnterKey = true;
     public String customEnterHex = "";
 
+    // 1b. Correction Tab Theme
+    public boolean correctionThemeEnabled = true;
+    public String correctionTabMode = "FOLLOW_GLASS"; // FOLLOW_GLASS, DARK, LIGHT, OLED_BLACK
+    public boolean correctionHighlightAccent = true;
+
     // 2. Motion & Haptics
     public MotionPreset motionPreset = MotionPreset.ONEPLUS_SNAPPY;
     public int bouncePercent = 65;       // [0..100]
@@ -70,6 +75,9 @@ public final class ZBoardConfig {
             o.put("contourGlow", contourGlow);
             o.put("monetEnterKey", monetEnterKey);
             o.put("customEnterHex", customEnterHex);
+            o.put("correctionThemeEnabled", correctionThemeEnabled);
+            o.put("correctionTabMode", correctionTabMode);
+            o.put("correctionHighlightAccent", correctionHighlightAccent);
             o.put("motionPreset", motionPreset.name());
             o.put("bouncePercent", bouncePercent);
             o.put("nearbyKeyGlow", nearbyKeyGlow);
@@ -100,6 +108,9 @@ public final class ZBoardConfig {
             cfg.contourGlow = o.optBoolean("contourGlow", cfg.contourGlow);
             cfg.monetEnterKey = o.optBoolean("monetEnterKey", cfg.monetEnterKey);
             cfg.customEnterHex = o.optString("customEnterHex", cfg.customEnterHex);
+            cfg.correctionThemeEnabled = o.optBoolean("correctionThemeEnabled", cfg.correctionThemeEnabled);
+            cfg.correctionTabMode = o.optString("correctionTabMode", cfg.correctionTabMode);
+            cfg.correctionHighlightAccent = o.optBoolean("correctionHighlightAccent", cfg.correctionHighlightAccent);
             cfg.motionPreset = parseEnum(MotionPreset.class, o.optString("motionPreset"), MotionPreset.ONEPLUS_SNAPPY);
             cfg.bouncePercent = o.optInt("bouncePercent", cfg.bouncePercent);
             cfg.nearbyKeyGlow = o.optBoolean("nearbyKeyGlow", cfg.nearbyKeyGlow);
