@@ -12,11 +12,14 @@ import android.graphics.drawable.DrawableWrapper;
 import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.graphics.drawable.StateListDrawable;
+import android.inputmethodservice.InputMethodService;
 import android.os.Build;
 import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
 import android.widget.ImageView;
 import android.widget.TextView;
 
@@ -30,6 +33,7 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 import com.zboard.extension.blur.ZBoardBlurController;
+import com.zboard.extension.calc.ZBoardCalculatorStripController;
 import com.zboard.extension.drawable.CouiActionKeyDrawable;
 import com.zboard.extension.drawable.CouiGlassKeyDrawable;
 import com.zboard.extension.drawable.CouiVectorIcons;
@@ -71,6 +75,48 @@ public final class ZBoardKeyboardRuntime {
     private static final WeakHashMap<View, SessionState> SESSIONS = new WeakHashMap<>();
     private static final WeakHashMap<View, ViewTreeObserver.OnGlobalLayoutListener> PANEL_HOOKS = new WeakHashMap<>();
     private static WeakReference<SessionState> activeSessionRef;
+    private static WeakReference<InputMethodService> sActiveServiceRef;
+    private static EditorInfo sActiveEditorInfo;
+
+    public static void onServiceStartInputView(InputMethodService service, EditorInfo info) {
+        sActiveServiceRef = service != null ? new WeakReference<>(service) : null;
+        sActiveEditorInfo = info;
+        refreshInlineCalculator();
+    }
+
+    public static void onServiceUpdateSelection(InputMethodService service) {
+        if (service != null) {
+            sActiveServiceRef = new WeakReference<>(service);
+        }
+        refreshInlineCalculator();
+    }
+
+    public static void onServiceFinishInputView() {
+        sActiveEditorInfo = null;
+    }
+
+    private static void refreshInlineCalculator() {
+        try {
+            SessionState state = activeSessionRef != null ? activeSessionRef.get() : null;
+            InputMethodService service = sActiveServiceRef != null ? sActiveServiceRef.get() : null;
+            if (state == null || service == null) return;
+            View hdr = state.mainHeaderArea != null ? state.mainHeaderArea.get() : null;
+            if (!(hdr instanceof ViewGroup vg) || !vg.isAttachedToWindow()) return;
+            InputConnection ic = service.getCurrentInputConnection();
+            Context ctx = vg.getContext();
+            if (!ZBoardPrefs.isUserUnlocked(ctx)) return;
+            ZBoardPrefs.Config cfg = ZBoardPrefs.snapshot(ctx);
+            if (!cfg.enabled) return;
+            ZBoardPalette palette = ZBoardPalette.resolve(ctx, cfg);
+            ZBoardCorrectionThemeHelper.Palette corrPalette =
+                    palette.dark ? ZBoardCorrectionThemeHelper.DARK : ZBoardCorrectionThemeHelper.LIGHT;
+            ZBoardCalculatorStripController.updateStrip(
+                    vg, ic, sActiveEditorInfo,
+                    true, true, cfg.contourEnabled, true,
+                    cfg.visualTier, palette.enterAccent, corrPalette);
+        } catch (Throwable ignored) {
+        }
+    }
 
     private ZBoardKeyboardRuntime() {
     }
