@@ -67,15 +67,20 @@ public final class ZBoardUndoThemeHelper {
     }
 
     /**
-     * Walks root and forces crisp white/dark text & icons on any header/candidate/suggestion/clipboard
-     * strip AND on any view located in the top 20% header band of InputView.
+     * Walks {@code scanRoot} and forces crisp white/dark text & icons on any header/candidate/
+     * suggestion/clipboard strip AND on any view located in the top 26% header band of {@code boundsRef}.
      */
+    public static void forceTopStripContrast(View scanRoot, View boundsRef, boolean isDark) {
+        if (scanRoot == null) return;
+        View ref = boundsRef != null ? boundsRef : scanRoot;
+        int refH = ref.getHeight();
+        int[] refLoc = new int[2];
+        if (refH > 0) ref.getLocationInWindow(refLoc);
+        forceTopStripRecursive(scanRoot, isDark, refLoc[1], refH);
+    }
+
     public static void forceTopStripContrast(View root, boolean isDark) {
-        if (root == null) return;
-        int rootH = root.getHeight();
-        int[] rootLoc = new int[2];
-        if (rootH > 0) root.getLocationInWindow(rootLoc);
-        forceTopStripRecursive(root, isDark, rootLoc[1], rootH);
+        forceTopStripContrast(root, root, isDark);
     }
 
     private static void forceTopStripRecursive(View view, boolean isDark, int rootTopY, int rootH) {
@@ -96,7 +101,7 @@ public final class ZBoardUndoThemeHelper {
                 int[] loc = new int[2];
                 view.getLocationInWindow(loc);
                 int relBottom = (loc[1] + view.getHeight()) - rootTopY;
-                if (relBottom > 0 && relBottom <= rootH * 0.22f) {
+                if (relBottom > 0 && relBottom <= rootH * 0.26f) {
                     forceHeaderContrast(view, isDark);
                     return;
                 }

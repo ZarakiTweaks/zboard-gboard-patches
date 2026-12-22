@@ -534,7 +534,7 @@ public final class ZBoardKeyboardRuntime {
             if (hdr != null && hdr.isAttachedToWindow() && hdr.getVisibility() == View.VISIBLE) {
                 ZBoardUndoThemeHelper.forceHeaderContrast(hdr, palette.dark);
             }
-            ZBoardUndoThemeHelper.forceTopStripContrast(inputView, palette.dark);
+            ZBoardUndoThemeHelper.forceTopStripContrast(inputView, cachedRoot, palette.dark);
             ZBoardUndoThemeHelper.applyRecursive(inputView, palette.dark);
             refreshInlineCalculator();
             return;
@@ -906,7 +906,7 @@ public final class ZBoardKeyboardRuntime {
             applyHeaderPadding(headerArea, cfg.sidePaddingDp, density, state);
             ZBoardUndoThemeHelper.forceHeaderContrast(headerArea, palette.dark);
         }
-        ZBoardUndoThemeHelper.forceTopStripContrast(root, palette.dark);
+        ZBoardUndoThemeHelper.forceTopStripContrast(root, root, palette.dark);
         ZBoardUndoThemeHelper.applyRecursive(root, palette.dark);
         refreshInlineCalculator();
         applyBodySidePadding(state, cfg.sidePaddingDp, density);
@@ -1101,7 +1101,7 @@ public final class ZBoardKeyboardRuntime {
                     break;
             }
         }
-        ZBoardUndoThemeHelper.forceTopStripContrast(root, palette.dark);
+        ZBoardUndoThemeHelper.forceTopStripContrast(root, root, palette.dark);
         ZBoardUndoThemeHelper.applyRecursive(root, palette.dark);
         refreshInlineCalculator();
     }
