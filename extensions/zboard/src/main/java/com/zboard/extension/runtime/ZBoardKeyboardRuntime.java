@@ -972,7 +972,7 @@ public final class ZBoardKeyboardRuntime {
                     break;
 
                 case KIND_LETTER_KEY:
-                    applyGlassKey(v, CouiGlassKeyDrawable.ROLE_LETTER,
+                    applyGlassKey(v, circleKeys ? CouiGlassKeyDrawable.ROLE_CIRCLE_PILL : CouiGlassKeyDrawable.ROLE_LETTER,
                             palette.letterKeyFill, palette.modifierActivatedFill,
                             keyRadiusPx, keyLine, keyGlow, false, palette, density, state);
                     styleKeyContent(v, false, forceTextColors, lettersUppercase, cfg, keyTypeface,
@@ -1903,9 +1903,16 @@ public final class ZBoardKeyboardRuntime {
         if (tag.contains(".for-action-key")) return;
 
         if (view instanceof TextView tv) {
+            boolean circleKeys = false;
+            try {
+                circleKeys = view.getContext()
+                        .getSharedPreferences(ZBoardPrefs.PREFS_NAME, Context.MODE_PRIVATE)
+                        .getBoolean("circle_keys", false);
+            } catch (Throwable ignored) {
+            }
             boolean isSubLabel = tag.contains(".label.secondary") || tag.contains("sub_label");
             if (isSubLabel) {
-                float targetAlpha = cfg.hideSubLabels ? 0f : 1f;
+                float targetAlpha = (cfg.hideSubLabels || circleKeys) ? 0f : 1f;
                 if (Math.abs(tv.getAlpha() - targetAlpha) > 0.01f) {
                     tv.setAlpha(targetAlpha);
                 }
@@ -1926,7 +1933,10 @@ public final class ZBoardKeyboardRuntime {
                 applyKeyTypeface(tv, keyTypeface, state);
             }
             if (!isSubLabel) {
-                applyKeyFontScale(tv, cfg.keyFontScalePct, state);
+                int effectiveScalePct = circleKeys
+                        ? Math.max(75, Math.round(cfg.keyFontScalePct * 0.90f))
+                        : cfg.keyFontScalePct;
+                applyKeyFontScale(tv, effectiveScalePct, state);
             }
             if (forceTextColors) {
                 int color = isSubLabel ? secondaryColor : primaryColor;
