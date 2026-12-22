@@ -239,22 +239,25 @@ public final class ZBoardCalculatorStripController {
                 int cw = chip.getMeasuredWidth() > 0 ? chip.getMeasuredWidth() : chip.getWidth();
                 int ch = chip.getMeasuredHeight() > 0 ? chip.getMeasuredHeight() : chip.getHeight();
                 if (cw <= 0 || ch <= 0 || strip.getWidth() <= 0 || strip.getHeight() <= 0) return;
+                float targetX;
                 if (host instanceof android.widget.FrameLayout) {
-                    // Already horizontally centered via Gravity.CENTER_HORIZONTAL
                     float hostCenterX = hostLoc[0] + host.getWidth() * 0.5f;
                     float stripCenterX = stripLoc[0] + strip.getWidth() * 0.5f;
-                    chip.setTranslationX(stripCenterX - hostCenterX);
+                    targetX = stripCenterX - hostCenterX;
                 } else {
-                    float targetX = (stripLoc[0] - hostLoc[0]) + (strip.getWidth() - cw) * 0.5f;
-                    chip.setTranslationX(targetX);
+                    targetX = (stripLoc[0] - hostLoc[0]) + (strip.getWidth() - cw) * 0.5f;
                 }
                 float targetY = (stripLoc[1] - hostLoc[1]) + (strip.getHeight() - ch) * 0.5f;
-                chip.setTranslationY(targetY);
+                if (Math.abs(chip.getTranslationX() - targetX) > 0.5f) {
+                    chip.setTranslationX(targetX);
+                }
+                if (Math.abs(chip.getTranslationY() - targetY) > 0.5f) {
+                    chip.setTranslationY(targetY);
+                }
             } catch (Throwable ignored) {
             }
         };
         align.run();
-        host.post(align);
     }
 
     private static TextView createCapsule(Context context, float d) {

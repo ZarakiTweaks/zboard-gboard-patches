@@ -573,15 +573,8 @@ public final class ZBoardKeyboardRuntime {
                 && state.appliedFontScalePct == cfg.keyFontScalePct
                 && state.appliedRootW == cachedRoot.getWidth()
                 && state.appliedRootH == cachedRoot.getHeight()) {
-            // Keep Undo pill and correction strip text crisp white even when Gboard dynamically
-            // updates header children after initial layout.
-            View hdr = state.mainHeaderArea != null ? state.mainHeaderArea.get() : null;
-            if (hdr != null && hdr.isAttachedToWindow() && hdr.getVisibility() == View.VISIBLE) {
-                ZBoardUndoThemeHelper.forceHeaderContrast(hdr, palette.dark);
-            }
-            ZBoardUndoThemeHelper.forceTopStripContrast(inputView, cachedRoot, palette.dark);
-            ZBoardUndoThemeHelper.applyRecursive(inputView, palette.dark);
-            refreshInlineCalculator();
+            // Steady-state idle frame: do NOT walk the view tree or post layout aligners here,
+            // or preDraw will re-trigger itself at 60-120fps and drain battery.
             return;
         }
 
@@ -1148,7 +1141,6 @@ public final class ZBoardKeyboardRuntime {
         }
         ZBoardUndoThemeHelper.forceTopStripContrast(root, root, palette.dark);
         ZBoardUndoThemeHelper.applyRecursive(root, palette.dark);
-        refreshInlineCalculator();
     }
 
     private static void applyRootTopBreathingRoom(View root, float density, SessionState state) {
