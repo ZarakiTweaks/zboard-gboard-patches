@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-23T00:35:00",
-  "description": "### Z-Board v1.6.0\n\n* **Removed Circle Key Style**: Reverted back to clean default keycaps and removed the **Key shape** card from **Z-Board Tweaks**.\n* **Emoji Fast-Access Bar Fix**: Automatically initializes Gboard's `enable_fast_access_bar` preference (`<pkg>_preferences`) to `true` when unset and skips emoji codepoints / `fast_access` views in `ZBoardUndoThemeHelper` so the emoji fast-access row works cleanly in WhatsApp and other supported apps.",
-  "download_url": "https://github.com/ZarakiTweaks/zboard-gboard-patches/releases/download/v1.6.0/patches-1.6.0.mpp",
+  "created_at": "2026-12-23T00:42:00",
+  "description": "### Z-Board v1.6.1\n\n* **Force-Enable `enable_fast_access_bar` When False**: Ensures `enable_fast_access_bar = true` in `<pkg>_preferences` even if Gboard initialized it to `false` on first launch.",
+  "download_url": "https://github.com/ZarakiTweaks/zboard-gboard-patches/releases/download/v1.6.1/patches-1.6.1.mpp",
   "signature_download_url": "",
-  "version": "1.6.0"
+  "version": "1.6.1"
 }

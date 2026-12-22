@@ -327,7 +327,7 @@ public final class ZBoardKeyboardRuntime {
             if (!ZBoardPrefs.isUserUnlocked(context)) return;
             android.content.SharedPreferences gboardPrefs = context.getSharedPreferences(
                     context.getPackageName() + "_preferences", Context.MODE_PRIVATE);
-            if (!gboardPrefs.contains("enable_fast_access_bar")) {
+            if (!gboardPrefs.getBoolean("enable_fast_access_bar", false)) {
                 gboardPrefs.edit().putBoolean("enable_fast_access_bar", true).apply();
             }
         } catch (Throwable ignored) {
