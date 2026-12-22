@@ -66,6 +66,29 @@ public final class ZBoardUndoThemeHelper {
         }
     }
 
+    /** Walks root and forces crisp white/dark text & icons on any header/candidate/suggestion/clipboard strip. */
+    public static void forceTopStripContrast(View root, boolean isDark) {
+        if (root == null) return;
+        try {
+            Object rawTag = root.getTag();
+            if (rawTag instanceof String tag) {
+                String lower = tag.toLowerCase();
+                if (lower.contains("header") || lower.contains("candidate")
+                        || lower.contains("suggestion") || lower.contains("proactive")
+                        || lower.contains("clipboard")) {
+                    forceHeaderContrast(root, isDark);
+                    return;
+                }
+            }
+            if (root instanceof ViewGroup vg) {
+                for (int i = 0, n = vg.getChildCount(); i < n; i++) {
+                    forceTopStripContrast(vg.getChildAt(i), isDark);
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
     /** Forces crisp white/dark text and icon tint on all header/suggestion/action children. */
     public static void forceHeaderContrast(View view, boolean isDark) {
         if (view == null) return;

@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-22T22:52:00",
-  "description": "### Z-Board v1.4.2\n\n* **Fix Build Error**: Fixed `applyTargets` `root` symbol in `ZBoardKeyboardRuntime.java`.\n* **Hide Center Toolbar/Sticker/GIF Icons While Showing Calculator Answer**: Sets inner strip children to `INVISIBLE` when the calculator capsule is visible (keeping left toolbox & right mic visible) and restores them to `VISIBLE` as soon as the answer hides.",
-  "download_url": "https://github.com/ZarakiTweaks/zboard-gboard-patches/releases/download/v1.4.2/patches-1.4.2.mpp",
+  "created_at": "2026-12-22T23:00:00",
+  "description": "### Z-Board v1.4.3\n\n* **White Calculator Capsule Glow**: Changed calculator capsule contour glow from blue to crisp white (`#FFFFFF` in Dark/OLED mode).\n* **Hide Overlapping Center Icons**: Hides center Stickers/Emoji/GIF/Clipboard/Suggestion items by horizontal window bounds (`16%–84%` of strip width) while the calculator answer is visible, keeping left toolbox & right mic visible.\n* **White Clipboard/Suggestion/Undo/Paste/Copy Text**: Added `ZBoardUndoThemeHelper.forceTopStripContrast(...)` across all `header`/`candidate`/`suggestion`/`proactive`/`clipboard` subtrees in `InputView`.",
+  "download_url": "https://github.com/ZarakiTweaks/zboard-gboard-patches/releases/download/v1.4.3/patches-1.4.3.mpp",
   "signature_download_url": "",
-  "version": "1.4.2"
+  "version": "1.4.3"
 }

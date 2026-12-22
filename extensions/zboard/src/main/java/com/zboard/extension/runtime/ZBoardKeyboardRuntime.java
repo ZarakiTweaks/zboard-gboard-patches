@@ -110,10 +110,11 @@ public final class ZBoardKeyboardRuntime {
             ZBoardPalette palette = ZBoardPalette.resolve(ctx, cfg);
             ZBoardCorrectionThemeHelper.Palette corrPalette =
                     palette.dark ? ZBoardCorrectionThemeHelper.DARK : ZBoardCorrectionThemeHelper.LIGHT;
+            int calcGlowColor = palette.dark ? 0xFFFFFFFF : 0xFF14171D;
             ZBoardCalculatorStripController.updateStrip(
                     vg, ic, sActiveEditorInfo,
                     true, true, cfg.contourEnabled, true,
-                    cfg.visualTier, palette.enterAccent, corrPalette);
+                    cfg.visualTier, calcGlowColor, corrPalette);
         } catch (Throwable ignored) {
         }
     }
@@ -533,6 +534,7 @@ public final class ZBoardKeyboardRuntime {
             if (hdr != null && hdr.isAttachedToWindow() && hdr.getVisibility() == View.VISIBLE) {
                 ZBoardUndoThemeHelper.forceHeaderContrast(hdr, palette.dark);
             }
+            ZBoardUndoThemeHelper.forceTopStripContrast(inputView, palette.dark);
             ZBoardUndoThemeHelper.applyRecursive(inputView, palette.dark);
             refreshInlineCalculator();
             return;
@@ -904,6 +906,7 @@ public final class ZBoardKeyboardRuntime {
             applyHeaderPadding(headerArea, cfg.sidePaddingDp, density, state);
             ZBoardUndoThemeHelper.forceHeaderContrast(headerArea, palette.dark);
         }
+        ZBoardUndoThemeHelper.forceTopStripContrast(root, palette.dark);
         ZBoardUndoThemeHelper.applyRecursive(root, palette.dark);
         refreshInlineCalculator();
         applyBodySidePadding(state, cfg.sidePaddingDp, density);

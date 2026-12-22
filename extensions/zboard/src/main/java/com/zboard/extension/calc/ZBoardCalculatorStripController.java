@@ -159,13 +159,31 @@ public final class ZBoardCalculatorStripController {
     }
 
     private static void hideCenterStripSiblings(ViewGroup strip, View chip) {
-        for (int i = 0, n = strip.getChildCount(); i < n; i++) {
-            View child = strip.getChildAt(i);
+        int[] stripLoc = new int[2];
+        strip.getLocationInWindow(stripLoc);
+        int stripW = strip.getWidth();
+        if (stripW <= 0) return;
+        float leftBound = stripLoc[0] + stripW * 0.16f;
+        float rightBound = stripLoc[0] + stripW * 0.84f;
+        hideCenterRecursive(strip, chip, leftBound, rightBound);
+    }
+
+    private static void hideCenterRecursive(ViewGroup group, View chip, float leftBound, float rightBound) {
+        int[] loc = new int[2];
+        for (int i = 0, n = group.getChildCount(); i < n; i++) {
+            View child = group.getChildAt(i);
             if (child == chip || CHIP_TAG.equals(child.getTag())) continue;
-            // Keep outer left toolbox and right mic buttons visible; hide inner center tools/suggestions
-            if (i > 0 && i < n - 1 && child.getVisibility() == View.VISIBLE) {
+            if (child.getVisibility() != View.VISIBLE || child.getWidth() <= 0) continue;
+            child.getLocationInWindow(loc);
+            float cx = loc[0] + child.getWidth() * 0.5f;
+            boolean fitsInsideCenter = loc[0] >= leftBound - 8f && (loc[0] + child.getWidth()) <= rightBound + 8f;
+            if (fitsInsideCenter) {
                 child.setTag(0x7A626301, Boolean.TRUE);
                 child.setVisibility(View.INVISIBLE);
+            } else if (child instanceof ViewGroup sub && cx >= leftBound && cx <= rightBound) {
+                hideCenterRecursive(sub, chip, leftBound, rightBound);
+            } else if (child instanceof ViewGroup sub) {
+                hideCenterRecursive(sub, chip, leftBound, rightBound);
             }
         }
     }
@@ -176,6 +194,9 @@ public final class ZBoardCalculatorStripController {
             if (Boolean.TRUE.equals(child.getTag(0x7A626301))) {
                 child.setTag(0x7A626301, null);
                 child.setVisibility(View.VISIBLE);
+            }
+            if (child instanceof ViewGroup sub) {
+                restoreStripSiblings(sub);
             }
         }
     }
