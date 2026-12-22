@@ -95,6 +95,13 @@ public final class ZBoardCalculatorStripController {
             View existingHost = host.findViewWithTag(CHIP_TAG);
             TextView chip = existingHost instanceof TextView ? (TextView) existingHost : createCapsule(host.getContext(), d);
             if (chip.getParent() == null) {
+                if (host instanceof android.widget.FrameLayout) {
+                    android.widget.FrameLayout.LayoutParams flp = new android.widget.FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                            Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+                    chip.setLayoutParams(flp);
+                }
                 host.addView(chip);
             }
 
@@ -174,22 +181,34 @@ public final class ZBoardCalculatorStripController {
             chip.setTranslationY(0f);
             return;
         }
-        host.post(() -> {
+        Runnable align = () -> {
             try {
                 int[] stripLoc = new int[2];
                 int[] hostLoc = new int[2];
                 strip.getLocationInWindow(stripLoc);
                 host.getLocationInWindow(hostLoc);
+                chip.measure(
+                        View.MeasureSpec.makeMeasureSpec(strip.getWidth(), View.MeasureSpec.AT_MOST),
+                        View.MeasureSpec.makeMeasureSpec(strip.getHeight(), View.MeasureSpec.AT_MOST));
                 int cw = chip.getMeasuredWidth() > 0 ? chip.getMeasuredWidth() : chip.getWidth();
                 int ch = chip.getMeasuredHeight() > 0 ? chip.getMeasuredHeight() : chip.getHeight();
                 if (cw <= 0 || ch <= 0 || strip.getWidth() <= 0 || strip.getHeight() <= 0) return;
-                float targetX = (stripLoc[0] - hostLoc[0]) + (strip.getWidth() - cw) * 0.5f;
+                if (host instanceof android.widget.FrameLayout) {
+                    // Already horizontally centered via Gravity.CENTER_HORIZONTAL
+                    float hostCenterX = hostLoc[0] + host.getWidth() * 0.5f;
+                    float stripCenterX = stripLoc[0] + strip.getWidth() * 0.5f;
+                    chip.setTranslationX(stripCenterX - hostCenterX);
+                } else {
+                    float targetX = (stripLoc[0] - hostLoc[0]) + (strip.getWidth() - cw) * 0.5f;
+                    chip.setTranslationX(targetX);
+                }
                 float targetY = (stripLoc[1] - hostLoc[1]) + (strip.getHeight() - ch) * 0.5f;
-                chip.setTranslationX(targetX);
                 chip.setTranslationY(targetY);
             } catch (Throwable ignored) {
             }
-        });
+        };
+        align.run();
+        host.post(align);
     }
 
     private static TextView createCapsule(Context context, float d) {

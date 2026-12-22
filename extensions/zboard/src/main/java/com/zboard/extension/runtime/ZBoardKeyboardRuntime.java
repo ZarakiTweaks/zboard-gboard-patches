@@ -531,7 +531,7 @@ public final class ZBoardKeyboardRuntime {
             // updates header children after initial layout.
             View hdr = state.mainHeaderArea != null ? state.mainHeaderArea.get() : null;
             if (hdr != null && hdr.isAttachedToWindow() && hdr.getVisibility() == View.VISIBLE) {
-                applyHeaderTextColorRecursive(hdr, palette.dark ? 0xFFFFFFFF : 0xFF14171D);
+                ZBoardUndoThemeHelper.forceHeaderContrast(hdr, palette.dark);
             }
             ZBoardUndoThemeHelper.applyRecursive(inputView, palette.dark);
             refreshInlineCalculator();
@@ -902,10 +902,9 @@ public final class ZBoardKeyboardRuntime {
         View headerArea = state.mainHeaderArea != null ? state.mainHeaderArea.get() : null;
         if (headerArea != null && headerArea.isAttachedToWindow()) {
             applyHeaderPadding(headerArea, cfg.sidePaddingDp, density, state);
-            ZBoardUndoThemeHelper.applyRecursive(headerArea, palette.dark);
-            applyHeaderTextColorRecursive(headerArea, palette.dark ? 0xFFFFFFFF : 0xFF14171D);
+            ZBoardUndoThemeHelper.forceHeaderContrast(headerArea, palette.dark);
         }
-        ZBoardUndoThemeHelper.applyRecursive(root, palette.dark);
+        ZBoardUndoThemeHelper.applyRecursive(inputView, palette.dark);
         refreshInlineCalculator();
         applyBodySidePadding(state, cfg.sidePaddingDp, density);
 

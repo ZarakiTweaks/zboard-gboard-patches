@@ -66,6 +66,37 @@ public final class ZBoardUndoThemeHelper {
         }
     }
 
+    /** Forces crisp white/dark text and icon tint on all header/suggestion/action children. */
+    public static void forceHeaderContrast(View view, boolean isDark) {
+        if (view == null) return;
+        int solidColor = isDark ? DARK_ENABLED_FG : LIGHT_ENABLED_FG;
+        ColorStateList fg = ColorStateList.valueOf(solidColor);
+        try {
+            if (view instanceof TextView tv) {
+                tv.setTextColor(solidColor);
+                tv.setAlpha(1.0f);
+                if (tv.getText() instanceof android.text.Spannable sp) {
+                    android.text.style.ForegroundColorSpan[] spans = sp.getSpans(0, sp.length(), android.text.style.ForegroundColorSpan.class);
+                    for (android.text.style.ForegroundColorSpan s : spans) {
+                        sp.removeSpan(s);
+                    }
+                }
+            } else if (view instanceof ImageView iv) {
+                Drawable d = iv.getDrawable();
+                if (d != null) d.clearColorFilter();
+                iv.clearColorFilter();
+                iv.setImageTintMode(PorterDuff.Mode.SRC_IN);
+                iv.setImageTintList(fg);
+                iv.setAlpha(1.0f);
+            } else if (view instanceof ViewGroup vg) {
+                for (int i = 0, n = vg.getChildCount(); i < n; i++) {
+                    forceHeaderContrast(vg.getChildAt(i), isDark);
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
     private static boolean isUndoOrRedoView(View v) {
         CharSequence desc = v.getContentDescription();
         if (desc != null) {
@@ -115,6 +146,12 @@ public final class ZBoardUndoThemeHelper {
         if (v instanceof TextView tv) {
             tv.setTextColor(solidColor);
             tv.setAlpha(1.0f);
+            if (tv.getText() instanceof android.text.Spannable sp) {
+                android.text.style.ForegroundColorSpan[] spans = sp.getSpans(0, sp.length(), android.text.style.ForegroundColorSpan.class);
+                for (android.text.style.ForegroundColorSpan s : spans) {
+                    sp.removeSpan(s);
+                }
+            }
             for (Drawable d : tv.getCompoundDrawablesRelative()) {
                 if (d != null) d.mutate().setTintList(fg);
             }
