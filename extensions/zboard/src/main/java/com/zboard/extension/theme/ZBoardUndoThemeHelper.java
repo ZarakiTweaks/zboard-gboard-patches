@@ -85,6 +85,7 @@ public final class ZBoardUndoThemeHelper {
 
     private static void forceTopStripRecursive(View view, boolean isDark, int rootTopY, int rootH) {
         if (view == null || "zboard_calc_center_pill".equals(view.getTag())) return;
+        if (isDividerView(view)) return;
         try {
             Object rawTag = view.getTag();
             if (rawTag instanceof String tag) {
@@ -121,7 +122,7 @@ public final class ZBoardUndoThemeHelper {
         int solidColor = isDark ? DARK_ENABLED_FG : LIGHT_ENABLED_FG;
         ColorStateList fg = ColorStateList.valueOf(solidColor);
         try {
-            if ("zboard_calc_center_pill".equals(view.getTag())) return;
+            if ("zboard_calc_center_pill".equals(view.getTag()) || isDividerView(view)) return;
             view.setAlpha(1.0f);
             if (view instanceof TextView tv) {
                 tv.setTextColor(solidColor);
@@ -147,6 +148,18 @@ public final class ZBoardUndoThemeHelper {
             }
         } catch (Throwable ignored) {
         }
+    }
+
+    private static boolean isDividerView(View v) {
+        if (v instanceof ImageView && v.getHeight() > 0 && v.getHeight() <= 6 && v.getWidth() > v.getHeight() * 8) {
+            return true;
+        }
+        Object rawTag = v.getTag();
+        if (rawTag instanceof String tag) {
+            String lower = tag.toLowerCase();
+            return lower.contains("divider") || lower.contains("separator");
+        }
+        return false;
     }
 
     private static boolean isUndoOrRedoView(View v) {

@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-22T23:16:00",
-  "description": "### Z-Board v1.4.6\n\n* **Fix Full-Screen InputView Coordinate Bug**: Uses `.keyboard-base-area` (`cachedRoot` / `root`) as the Y-coordinate reference instead of full-screen `InputView`, so the top 26% header band check accurately matches **Clipboard**, **Undo**, **Redo**, **Paste**, **Copy**, and **Suggestion** chips and forces them crisp `#FFFFFF`.",
-  "download_url": "https://github.com/ZarakiTweaks/zboard-gboard-patches/releases/download/v1.4.6/patches-1.4.6.mpp",
+  "created_at": "2026-12-22T23:20:00",
+  "description": "### Z-Board v1.4.7\n\n* **Remove White Divider Line Under Header Strip**: Skips 1dp–2dp horizontal divider/separator `ImageView`s in `ZBoardUndoThemeHelper` so Gboard's header divider is never tinted solid white.",
+  "download_url": "https://github.com/ZarakiTweaks/zboard-gboard-patches/releases/download/v1.4.7/patches-1.4.7.mpp",
   "signature_download_url": "",
-  "version": "1.4.6"
+  "version": "1.4.7"
 }
