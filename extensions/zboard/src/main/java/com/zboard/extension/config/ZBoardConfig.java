@@ -41,6 +41,10 @@ public final class ZBoardConfig {
 
     // 3. Calculator & Toolbar
     public boolean inlineCalculator = true;
+    public boolean calcCapsuleContourGlow = true;
+    public boolean calcGlowShimmer = true;
+    public boolean calcShowEqualsPrefix = true;
+    public boolean calcHapticOnTap = true;
     public boolean persistentEmojiRow = true;
     public float toolbarHeightScale = 1.0f; // [0.85..1.25]
 
@@ -84,6 +88,10 @@ public final class ZBoardConfig {
             o.put("oHapticsEnabled", oHapticsEnabled);
             o.put("hapticPulseMs", hapticPulseMs);
             o.put("inlineCalculator", inlineCalculator);
+            o.put("calcCapsuleContourGlow", calcCapsuleContourGlow);
+            o.put("calcGlowShimmer", calcGlowShimmer);
+            o.put("calcShowEqualsPrefix", calcShowEqualsPrefix);
+            o.put("calcHapticOnTap", calcHapticOnTap);
             o.put("persistentEmojiRow", persistentEmojiRow);
             o.put("toolbarHeightScale", (double) toolbarHeightScale);
             o.put("activeKeycapFont", activeKeycapFont);
@@ -117,6 +125,10 @@ public final class ZBoardConfig {
             cfg.oHapticsEnabled = o.optBoolean("oHapticsEnabled", cfg.oHapticsEnabled);
             cfg.hapticPulseMs = o.optInt("hapticPulseMs", cfg.hapticPulseMs);
             cfg.inlineCalculator = o.optBoolean("inlineCalculator", cfg.inlineCalculator);
+            cfg.calcCapsuleContourGlow = o.optBoolean("calcCapsuleContourGlow", cfg.calcCapsuleContourGlow);
+            cfg.calcGlowShimmer = o.optBoolean("calcGlowShimmer", cfg.calcGlowShimmer);
+            cfg.calcShowEqualsPrefix = o.optBoolean("calcShowEqualsPrefix", cfg.calcShowEqualsPrefix);
+            cfg.calcHapticOnTap = o.optBoolean("calcHapticOnTap", cfg.calcHapticOnTap);
             cfg.persistentEmojiRow = o.optBoolean("persistentEmojiRow", cfg.persistentEmojiRow);
             cfg.toolbarHeightScale = (float) o.optDouble("toolbarHeightScale", cfg.toolbarHeightScale);
             cfg.activeKeycapFont = o.optString("activeKeycapFont", cfg.activeKeycapFont);

@@ -31,6 +31,8 @@ import android.widget.Toast;
 import com.zboard.extension.drawable.CouiGlassKeyDrawable;
 import com.zboard.extension.drawable.CouiVectorIcons;
 import com.zboard.extension.motion.OplusHaptics;
+import com.zboard.extension.drawable.ZBoardCalcCapsuleDrawable;
+import com.zboard.extension.pack.ZBoardPackDownloader;
 import com.zboard.extension.theme.ZBoardPalette;
 import com.zboard.extension.theme.ZBoardPrefs;
 import com.zboard.extension.theme.CouiTypefaceLoader;
@@ -214,13 +216,113 @@ public final class ZBoardSettingsActivity extends Activity {
                 new String[]{"Auto", "Dark Glass", "Light Glass"},
                 cfg.themeMode, idx -> saveInt(ZBoardPrefs.KEY_THEME_MODE, idx, true));
 
-        // 2. Z-Board Style & Layout
-        addSectionHeader("Style & layout");
-        LinearLayout styleCard = addGroupCard();
-        addSwitchRow(styleCard, "OPPO Sans / One Sans font",
+        // 2. Keycap & UI Fonts (folds standalone OPPO Sans / One Sans toggle here — no duplicates)
+        addSectionHeader("Keycap & UI Fonts");
+        LinearLayout fontsCard = addGroupCard();
+        TextView fontPreview = new TextView(this);
+        fontPreview.setText("Aa Bb Cc  The quick brown fox  0123456789");
+        fontPreview.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+        fontPreview.setTextColor(uiDark ? 0xFFF2F5FA : 0xFF14171D);
+        fontPreview.setPadding(dp(20), dp(14), dp(20), dp(14));
+        fontPreview.setTypeface(fontRegular);
+        fontsCard.addView(fontPreview);
+        addDivider(fontsCard);
+        addSwitchRow(fontsCard, "OPPO Sans / One Sans font",
                 "Use native Z-Board system typography across all keys",
                 cfg.oppoFontEnabled, v -> saveBool(ZBoardPrefs.KEY_OPPO_FONT, v, false));
-        addDivider(styleCard);
+        addDivider(fontsCard);
+        addDownloadRow(fontsCard, "Poppins (OFL · 160 KB)", "poppins",
+                "https://raw.githubusercontent.com/google/fonts/main/ofl/poppins/Poppins-Regular.ttf", false, fontPreview);
+        addDivider(fontsCard);
+        addDownloadRow(fontsCard, "Outfit (OFL · 111 KB)", "outfit",
+                "https://raw.githubusercontent.com/google/fonts/main/ofl/outfit/Outfit%5Bwght%5D.ttf", false, fontPreview);
+        addDivider(fontsCard);
+        addDownloadRow(fontsCard, "Inter (OFL · 877 KB)", "inter",
+                "https://raw.githubusercontent.com/google/fonts/main/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf", false, fontPreview);
+        addDivider(fontsCard);
+        addDownloadRow(fontsCard, "Plus Jakarta Sans (OFL · 176 KB)", "plusjakartasans",
+                "https://raw.githubusercontent.com/google/fonts/main/ofl/plusjakartasans/PlusJakartaSans%5Bwght%5D.ttf", false, fontPreview);
+        addDivider(fontsCard);
+        addDownloadRow(fontsCard, "Space Grotesk (OFL · 137 KB)", "spacegrotesk",
+                "https://raw.githubusercontent.com/google/fonts/main/ofl/spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf", false, fontPreview);
+        addDivider(fontsCard);
+        addDownloadRow(fontsCard, "JetBrains Mono (OFL · 187 KB)", "jetbrainsmono",
+                "https://raw.githubusercontent.com/google/fonts/main/ofl/jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf", false, fontPreview);
+        addDivider(fontsCard);
+        addDownloadRow(fontsCard, "Nunito (OFL · 277 KB)", "nunito",
+                "https://raw.githubusercontent.com/google/fonts/main/ofl/nunito/Nunito%5Bwght%5D.ttf", false, fontPreview);
+
+        // 2b. Emoji Style Packs
+        addSectionHeader("Emoji Style Packs");
+        LinearLayout emojiCard = addGroupCard();
+        TextView emojiNote = new TextView(this);
+        emojiNote.setText("Applies inside Z-Board's emoji picker, search grid, recent strip & preview popups (non-root Android apps render sent messages via /system/fonts/NotoColorEmoji.ttf).");
+        emojiNote.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        emojiNote.setTextColor(uiDark ? 0x99FFFFFF : 0x99000000);
+        emojiNote.setPadding(dp(20), dp(12), dp(20), dp(8));
+        emojiCard.addView(emojiNote);
+        TextView emojiPreview = new TextView(this);
+        emojiPreview.setText("😀 😂 🥰 🔥 🎉 🚀 ✨ ❤️");
+        emojiPreview.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f);
+        emojiPreview.setPadding(dp(20), dp(6), dp(20), dp(12));
+        emojiCard.addView(emojiPreview);
+        addDivider(emojiCard);
+        addDownloadRow(emojiCard, "Twemoji (COLR · 1.4 MB)", "twemoji",
+                "https://github.com/mozilla/twemoji-colr/releases/download/v0.7.0/Twemoji.Mozilla.ttf", true, emojiPreview);
+        addDivider(emojiCard);
+        addDownloadRow(emojiCard, "OpenMoji Color (CBDT · 6.8 MB)", "openmoji",
+                "https://raw.githubusercontent.com/hfg-gmuend/openmoji/master/font/OpenMoji-color-cbdt/OpenMoji-color-cbdt.ttf", true, emojiPreview);
+        addDivider(emojiCard);
+        addDownloadRow(emojiCard, "Noto Color Emoji 2D (CBDT · 10.7 MB)", "noto2d",
+                "https://raw.githubusercontent.com/googlefonts/noto-emoji/main/2D/fonts/NotoColorEmoji.ttf", true, emojiPreview);
+
+        // 2c. Inline Calculator (live full-stadium contour glow capsule preview)
+        addSectionHeader("Inline Calculator");
+        LinearLayout calcCard = addGroupCard();
+        LinearLayout previewRow = new LinearLayout(this);
+        previewRow.setGravity(Gravity.CENTER);
+        previewRow.setPadding(dp(20), dp(14), dp(20), dp(14));
+        TextView calcPreview = new TextView(this);
+        ZBoardCalcCapsuleDrawable capDrawable = new ZBoardCalcCapsuleDrawable(density);
+        capDrawable.configure(uiDark, false, accentColor, cfg.visualTier, cfg.contourEnabled, true);
+        int gPad = Math.round(capDrawable.getGlowPadPx());
+        calcPreview.setText("= 99");
+        calcPreview.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        calcPreview.setTypeface(fontSemiBold);
+        calcPreview.setTextColor(capDrawable.getRecommendedTextColor());
+        calcPreview.setGravity(Gravity.CENTER);
+        calcPreview.setPadding(gPad + dp(18), gPad + dp(6), gPad + dp(18), gPad + dp(6));
+        calcPreview.setBackground(capDrawable);
+        calcPreview.setOnClickListener(v -> capDrawable.triggerShimmerOnce());
+        previewRow.addView(calcPreview);
+        calcCard.addView(previewRow);
+        addDivider(calcCard);
+        addSwitchRow(calcCard, "Capsule Contour Glow",
+                "Full-stadium AGSL SDF glow halo on calculator results",
+                cfg.contourEnabled, v -> {
+                    capDrawable.configure(uiDark, false, accentColor, cfg.visualTier, v, true);
+                    saveBool(ZBoardPrefs.KEY_CONTOUR_ENABLED, v, false);
+                });
+        addDivider(calcCard);
+        TextView testCalcBtn = new TextView(this);
+        testCalcBtn.setText("Test 98+1=");
+        testCalcBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
+        testCalcBtn.setTypeface(fontMedium);
+        testCalcBtn.setTextColor(accentColor);
+        testCalcBtn.setGravity(Gravity.CENTER);
+        testCalcBtn.setPadding(dp(20), dp(13), dp(20), dp(13));
+        testCalcBtn.setOnClickListener(v -> {
+            testInput.setText("98+1=");
+            testInput.setSelection(5);
+            testInput.requestFocus();
+            capDrawable.triggerShimmerOnce();
+            Toast.makeText(this, "Preview: 98+1= -> = 99", Toast.LENGTH_SHORT).show();
+        });
+        calcCard.addView(testCalcBtn);
+
+        // 2d. Z-Board Style & Layout
+        addSectionHeader("Style & layout");
+        LinearLayout styleCard = addGroupCard();
         addSliderRow(styleCard, "Key font size", 80, 130, cfg.keyFontScalePct, "%",
                 val -> saveInt(ZBoardPrefs.KEY_FONT_SCALE_PCT, val, false));
         addDivider(styleCard);
@@ -782,6 +884,70 @@ public final class ZBoardSettingsActivity extends Activity {
             int b = Math.round(Color.blue(c0) + (Color.blue(c1) - Color.blue(c0)) * t);
             return Color.argb(a, r, g, b);
         }
+    }
+
+    private void addDownloadRow(LinearLayout card, String label, String packId,
+                                String url, boolean isEmojiPack, TextView preview) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(20), dp(12), dp(20), dp(12));
+
+        TextView name = new TextView(this);
+        name.setText(label);
+        name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        name.setTypeface(fontRegular);
+        name.setTextColor(uiDark ? 0xE6FFFFFF : 0xE6000000);
+        row.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView btn = new TextView(this);
+        java.io.File target = new java.io.File(
+                new java.io.File(getFilesDir(), isEmojiPack ? "zboard_emoji_packs" : "zboard_fonts"),
+                packId + ".ttf");
+        btn.setText(target.exists() ? "Apply" : "Download");
+        btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+        btn.setTypeface(fontMedium);
+        btn.setTextColor(accentColor);
+        btn.setPadding(dp(12), dp(6), dp(12), dp(6));
+        btn.setOnClickListener(v -> {
+            if (target.exists()) {
+                try {
+                    Typeface tf = Typeface.createFromFile(target);
+                    if (tf != null) preview.setTypeface(tf);
+                    Toast.makeText(this, "Applied " + packId, Toast.LENGTH_SHORT).show();
+                } catch (Throwable t) {
+                    Toast.makeText(this, "Failed to load " + packId, Toast.LENGTH_SHORT).show();
+                }
+                return;
+            }
+            btn.setText("0%");
+            ZBoardPackDownloader.downloadPack(this, url, packId, isEmojiPack,
+                    new ZBoardPackDownloader.Callback() {
+                        @Override
+                        public void onProgress(int percent) {
+                            btn.setText(percent + "%");
+                        }
+
+                        @Override
+                        public void onSuccess(java.io.File savedFile) {
+                            btn.setText("Apply");
+                            try {
+                                Typeface tf = Typeface.createFromFile(savedFile);
+                                if (tf != null) preview.setTypeface(tf);
+                            } catch (Throwable ignored) {}
+                            Toast.makeText(ZBoardSettingsActivity.this,
+                                    "Downloaded " + packId, Toast.LENGTH_SHORT).show();
+                        }
+
+                        @Override
+                        public void onError(String message) {
+                            btn.setText("Retry");
+                            Toast.makeText(ZBoardSettingsActivity.this, message, Toast.LENGTH_LONG).show();
+                        }
+                    });
+        });
+        row.addView(btn);
+        card.addView(row);
     }
 
     private interface BoolCallback {

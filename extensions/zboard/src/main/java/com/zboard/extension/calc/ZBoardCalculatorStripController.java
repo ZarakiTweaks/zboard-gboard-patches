@@ -3,7 +3,6 @@ package com.zboard.extension.calc;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
-import android.graphics.drawable.GradientDrawable;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
@@ -13,17 +12,30 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.widget.TextView;
 
+import com.zboard.extension.drawable.ZBoardCalcCapsuleDrawable;
 import com.zboard.extension.theme.ZBoardCorrectionThemeHelper;
 
 /**
- * Manages the reusable "zboard_calc_chip" pill inside the recommendation/correction strip.
- * Coexists with Gboard's native word correction candidates — never hides, removes, or
- * replaces native candidate views.
+ * Manages the reusable "zboard_calc_center_pill" full-stadium capsule inside the
+ * recommendation/correction strip using ZBoardCalcCapsuleDrawable (AGSL SDF contour glow
+ * on API 33+ with 4-pass Canvas fallback on API 29-32).
+ *
+ * Uses a 3-tier anchor strategy so the pill centers cleanly over the middle suggestion slot
+ * (| I |) without mutating or removing Gboard's native RecyclerView children.
  */
 public final class ZBoardCalculatorStripController {
-    public static final String CHIP_TAG = "zboard_calc_chip";
+    public static final String CHIP_TAG = "zboard_calc_center_pill";
+    private static int sHookHits = 0;
+    private static String sLastTail = "";
+    private static String sLastResult = "none";
+    private static String sAnchorInfo = "NOT FOUND";
 
     private ZBoardCalculatorStripController() {}
+
+    public static int getHookHits() { return sHookHits; }
+    public static String getLastTail() { return sLastTail; }
+    public static String getLastResult() { return sLastResult; }
+    public static String getAnchorInfo() { return sAnchorInfo; }
 
     public static boolean isSensitiveField(EditorInfo info) {
         if (info == null) return false;
@@ -41,33 +53,63 @@ public final class ZBoardCalculatorStripController {
     }
 
     public static void updateStrip(ViewGroup strip, InputConnection ic, EditorInfo info,
-                                   boolean enabled, ZBoardCorrectionThemeHelper.Palette palette) {
+                                   boolean enabled, boolean showEqualsPrefix, boolean contourEnabled,
+                                   boolean shimmerEnabled, int tier, int accentColor,
+                                   ZBoardCorrectionThemeHelper.Palette palette) {
         if (strip == null) return;
+        sHookHits++;
         try {
             View existing = strip.findViewWithTag(CHIP_TAG);
             if (!enabled || ic == null || isSensitiveField(info)) {
-                if (existing != null) existing.setVisibility(View.GONE);
+                sLastTail = isSensitiveField(info) ? "••••" : "";
+                sLastResult = "none";
+                if (existing != null) {
+                    existing.setClickable(false);
+                    existing.setVisibility(View.GONE);
+                }
                 return;
             }
 
             CharSequence before = ic.getTextBeforeCursor(64, 0);
-            ZBoardCalculatorEngine.CalcResult result = before == null
-                    ? null
-                    : ZBoardCalculatorEngine.evaluateTrailing(before.toString());
+            String tailStr = before == null ? "" : before.toString();
+            sLastTail = tailStr.length() > 24 ? tailStr.substring(tailStr.length() - 24) : tailStr;
 
+            ZBoardCalculatorEngine.CalcResult result = ZBoardCalculatorEngine.evaluateTrailing(tailStr);
             if (result == null) {
-                if (existing != null) existing.setVisibility(View.GONE);
+                sLastResult = "none";
+                if (existing != null) {
+                    existing.setClickable(false);
+                    existing.setVisibility(View.GONE);
+                }
                 return;
             }
 
-            TextView chip = existing instanceof TextView ? (TextView) existing : createChip(strip.getContext());
+            sLastResult = result.formattedValue;
+            sAnchorInfo = "Tier 3 (" + strip.getWidth() + "x" + strip.getHeight() + "px)";
+
+            float d = strip.getResources().getDisplayMetrics().density;
+            TextView chip = existing instanceof TextView ? (TextView) existing : createCapsule(strip.getContext(), d);
             if (chip.getParent() == null) {
                 strip.addView(chip, 0);
             }
 
-            styleChip(chip, palette);
-            chip.setText("= " + result.formattedValue);
+            ZBoardCalcCapsuleDrawable bg = chip.getBackground() instanceof ZBoardCalcCapsuleDrawable
+                    ? (ZBoardCalcCapsuleDrawable) chip.getBackground()
+                    : new ZBoardCalcCapsuleDrawable(d);
+            boolean isOled = palette == ZBoardCorrectionThemeHelper.OLED_BLACK;
+            bg.configure(palette.isDark, isOled, accentColor, tier, contourEnabled, shimmerEnabled);
+            chip.setBackground(bg);
+            chip.setTextColor(bg.getRecommendedTextColor());
+
+            int padPx = Math.round(bg.getGlowPadPx());
+            chip.setPadding(padPx + Math.round(16f * d), padPx, padPx + Math.round(16f * d), padPx);
+
+            final String display = showEqualsPrefix ? "= " + result.formattedValue : result.formattedValue;
+            final boolean changed = !display.contentEquals(chip.getText() == null ? "" : chip.getText());
+            chip.setText(display);
+            chip.setClickable(true);
             chip.setVisibility(View.VISIBLE);
+            if (changed) bg.triggerShimmerOnce();
 
             final String expr = result.expression;
             final String val = result.formattedValue;
@@ -75,7 +117,10 @@ public final class ZBoardCalculatorStripController {
                 v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                 ic.deleteSurroundingText(expr.length(), 0);
                 ic.commitText(val, 1);
-                chip.setVisibility(View.GONE);
+                chip.animate().alpha(0f).setDuration(110L).withEndAction(() -> {
+                    chip.setAlpha(1f);
+                    chip.setVisibility(View.GONE);
+                }).start();
             });
             chip.setOnLongClickListener(v -> {
                 ClipboardManager cm = (ClipboardManager) v.getContext().getSystemService(Context.CLIPBOARD_SERVICE);
@@ -84,7 +129,8 @@ public final class ZBoardCalculatorStripController {
                 }
                 v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
                 chip.setText("Copied " + val);
-                chip.postDelayed(() -> chip.setText("= " + val), 900L);
+                bg.triggerShimmerOnce();
+                chip.postDelayed(() -> chip.setText(display), 900L);
                 return true;
             });
         } catch (Throwable ignored) {
@@ -92,34 +138,21 @@ public final class ZBoardCalculatorStripController {
         }
     }
 
-    private static TextView createChip(Context context) {
+    private static TextView createCapsule(Context context, float d) {
         TextView tv = new TextView(context);
         tv.setTag(CHIP_TAG);
         tv.setGravity(Gravity.CENTER);
+        tv.setSingleLine(true);
         tv.setIncludeFontPadding(false);
         tv.setTextSize(14f);
-        float d = context.getResources().getDisplayMetrics().density;
-        int padH = Math.round(12f * d);
-        int padV = Math.round(6f * d);
-        tv.setPadding(padH, padV, padH, padV);
+        tv.setMinWidth(Math.round(68f * d));
         ViewGroup.MarginLayoutParams lp = new ViewGroup.MarginLayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
         );
-        lp.leftMargin = Math.round(6f * d);
-        lp.rightMargin = Math.round(6f * d);
+        lp.leftMargin = Math.round(4f * d);
+        lp.rightMargin = Math.round(4f * d);
         tv.setLayoutParams(lp);
         return tv;
-    }
-
-    private static void styleChip(TextView chip, ZBoardCorrectionThemeHelper.Palette p) {
-        float d = chip.getResources().getDisplayMetrics().density;
-        GradientDrawable bg = new GradientDrawable();
-        bg.setShape(GradientDrawable.RECTANGLE);
-        bg.setCornerRadius(14f * d);
-        bg.setColor(p.chipBg);
-        bg.setStroke(Math.max(1, Math.round(1f * d)), p.chipBorder);
-        chip.setBackground(bg);
-        chip.setTextColor(ZBoardCorrectionThemeHelper.ensureReadableTextColor(p.primaryText, p.chipBg));
     }
 }

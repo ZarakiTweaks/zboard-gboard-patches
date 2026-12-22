@@ -36,6 +36,7 @@ import com.zboard.extension.drawable.CouiVectorIcons;
 import com.zboard.extension.guard.ZBoardGlitchGuards;
 import com.zboard.extension.motion.DampedSpringEngine;
 import com.zboard.extension.theme.ZBoardCorrectionThemeHelper;
+import com.zboard.extension.theme.ZBoardUndoThemeHelper;
 import com.zboard.extension.shader.CouiContourShaderEngine;
 import com.zboard.extension.theme.ZBoardPalette;
 import com.zboard.extension.theme.ZBoardPrefs;
@@ -143,6 +144,7 @@ public final class ZBoardKeyboardRuntime {
 
             if (panelView instanceof ViewGroup vg) {
                 stylePanelTreeRecursive(vg, palette, cfg, tf, density, lineAlpha, glowAlpha);
+                ZBoardUndoThemeHelper.applyRecursive(vg, palette.dark);
             }
         } catch (Throwable ignored) {
         }

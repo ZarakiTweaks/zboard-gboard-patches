@@ -6,8 +6,10 @@ import java.math.RoundingMode;
 
 /**
  * Pure-Java, 100% offline recursive-descent arithmetic evaluator for Z-Board.
- * Supports +, -, *, /, ^, parentheses, postfix % (e.g. 200*18% -> 36, 100+10% -> 100.1),
- * binary modulo % (e.g. 17%5 -> 2), and optional trailing '='.
+ * Normalizes commas (1,000 -> 1000), Unicode operators (×, ÷, −, –, —),
+ * digit-x-digit multiplication (98x2 -> 98*2), and optional trailing '=' (98+1= -> 99).
+ * Supports +, -, *, /, ^, parentheses, postfix % (200*18% -> 36, 100+10% -> 110, 200-10% -> 180),
+ * and binary modulo % (17%5 -> 2).
  */
 public final class ZBoardCalculatorEngine {
     private static final int MAX_TAIL_CHARS = 64;
@@ -39,8 +41,12 @@ public final class ZBoardCalculatorEngine {
                 ? textBeforeCursor.substring(textBeforeCursor.length() - MAX_TAIL_CHARS)
                 : textBeforeCursor;
 
-        // Trim trailing whitespace and optional single '='
+        // Trim trailing whitespace and remember optional single '='
         String trimmed = tail.trim();
+        int rawExprEnd = tail.length();
+        while (rawExprEnd > 0 && Character.isWhitespace(tail.charAt(rawExprEnd - 1))) {
+            rawExprEnd--;
+        }
         boolean hadEquals = false;
         if (trimmed.endsWith("=")) {
             hadEquals = true;
@@ -48,16 +54,19 @@ public final class ZBoardCalculatorEngine {
         }
         if (trimmed.isEmpty()) return null;
 
-        // Extract trailing contiguous expression characters
+        // Extract trailing contiguous raw expression characters (including Unicode ops & commas)
         int start = trimmed.length();
-        while (start > 0 && isExprChar(trimmed.charAt(start - 1))) {
+        while (start > 0 && isRawExprChar(trimmed.charAt(start - 1))) {
             start--;
         }
-        String expr = trimmed.substring(start).trim();
+        String rawExpr = trimmed.substring(start).trim();
+        if (rawExpr.isEmpty()) return null;
+
+        String expr = normalizeExpression(rawExpr);
         if (expr.isEmpty()) return null;
 
-        // Require at least one binary operator or postfix '%' so plain numbers / lone negatives return null
-        if (!containsMeaningfulOperator(expr) && !hadEquals) {
+        // Reject lone numbers or lone negatives (-42) unless a real operator is present
+        if (!containsMeaningfulOperator(expr)) {
             return null;
         }
 
@@ -72,32 +81,65 @@ public final class ZBoardCalculatorEngine {
             if (rounded.compareTo(BigDecimal.ZERO) == 0) {
                 rounded = BigDecimal.ZERO;
             }
-            return new CalcResult(expr, rounded.toPlainString(), rounded);
+            String matched = hadEquals ? rawExpr + "=" : rawExpr;
+            return new CalcResult(matched, rounded.toPlainString(), rounded);
         } catch (ArithmeticException | IllegalArgumentException e) {
             return null;
         }
     }
 
-    private static boolean isExprChar(char c) {
+    private static boolean isRawExprChar(char c) {
         return (c >= '0' && c <= '9')
-                || c == '.' || c == '+' || c == '-' || c == '*' || c == '/'
-                || c == '^' || c == '%' || c == '(' || c == ')' || c == ' ';
+                || c == '.' || c == ',' || c == '+' || c == '-' || c == '*' || c == '/'
+                || c == '^' || c == '%' || c == '(' || c == ')' || c == ' '
+                || c == '×' || c == '÷' || c == '−' || c == '–' || c == '—'
+                || c == 'x' || c == 'X';
+    }
+
+    private static String normalizeExpression(String raw) {
+        StringBuilder sb = new StringBuilder(raw.length());
+        for (int i = 0; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            if (c == ',') {
+                // Strip commas inside numbers (e.g., 1,000 -> 1000)
+                if (i > 0 && i + 1 < raw.length()
+                        && Character.isDigit(raw.charAt(i - 1))
+                        && Character.isDigit(raw.charAt(i + 1))) {
+                    continue;
+                }
+                sb.append(c);
+            } else if (c == '×') {
+                sb.append('*');
+            } else if ((c == 'x' || c == 'X')
+                    && i > 0 && i + 1 < raw.length()
+                    && Character.isDigit(raw.charAt(i - 1))
+                    && Character.isDigit(raw.charAt(i + 1))) {
+                sb.append('*');
+            } else if (c == '÷') {
+                sb.append('/');
+            } else if (c == '−' || c == '–' || c == '—') {
+                sb.append('-');
+            } else {
+                sb.append(c);
+            }
+        }
+        return sb.toString().trim();
     }
 
     private static boolean containsMeaningfulOperator(String expr) {
-        int ops = 0;
         for (int i = 0; i < expr.length(); i++) {
             char c = expr.charAt(i);
             if (c == '+' || c == '*' || c == '/' || c == '^' || c == '%') {
-                ops++;
-            } else if (c == '-' && i > 0) {
+                return true;
+            }
+            if (c == '-' && i > 0) {
                 char prev = expr.charAt(i - 1);
                 if (Character.isDigit(prev) || prev == ')' || prev == '%') {
-                    ops++;
+                    return true;
                 }
             }
         }
-        return ops > 0;
+        return false;
     }
 
     private static final class Parser {
@@ -121,7 +163,6 @@ public final class ZBoardCalculatorEngine {
             return pos < s.length() ? s.charAt(pos) : '\0';
         }
 
-        // expression := term (('+' | '-') term)*
         BigDecimal parseExpression() {
             BigDecimal left = parseTerm();
             while (true) {
@@ -169,7 +210,6 @@ public final class ZBoardCalculatorEngine {
                         left = left.divide(right, MC);
                     }
                 } else if (c == '%') {
-                    // Binary modulo only if followed by a number or '('
                     int saved = pos;
                     pos++;
                     skipSpaces();
@@ -193,7 +233,6 @@ public final class ZBoardCalculatorEngine {
             return new TermResult(left, singlePercent);
         }
 
-        // power := unary ('^' unary)*
         private FactorResult parsePowerWithPercentFlag() {
             FactorResult base = parseUnaryWithPercentFlag();
             skipSpaces();
@@ -238,7 +277,6 @@ public final class ZBoardCalculatorEngine {
                 value = parseNumber();
             }
 
-            // Check postfix '%' (only when NOT followed by another digit/'('/'.' which indicates binary modulo)
             boolean isPercent = false;
             skipSpaces();
             if (peek() == '%') {
