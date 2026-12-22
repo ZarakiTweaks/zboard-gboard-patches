@@ -372,20 +372,6 @@ public final class ZBoardSettingsActivity extends Activity {
                 "Extend frosted glass smoothly under the gesture pill",
                 cfg.seamlessNavBar, v -> saveBool(ZBoardPrefs.KEY_SEAMLESS_NAV, v, false));
 
-        // 3b. Separate Key Shape card (Default vs Circle keys)
-        addSectionHeader("Key shape");
-        LinearLayout shapeCard = addGroupCard();
-        boolean circleKeysOn = getSharedPreferences(ZBoardPrefs.PREFS_NAME, MODE_PRIVATE)
-                .getBoolean("circle_keys", false);
-        addSegmentRow(shapeCard, "Key style",
-                new String[]{"Default", "Circle"},
-                circleKeysOn ? 1 : 0, idx -> {
-                    boolean isCircle = (idx == 1);
-                    getSharedPreferences(ZBoardPrefs.PREFS_NAME, MODE_PRIVATE)
-                            .edit().putBoolean("circle_keys", isCircle).apply();
-                    saveInt(ZBoardPrefs.KEY_KEY_CORNER_DP, isCircle ? 16 : 11, false);
-                });
-
         // 4. Luminous Contour Glow
         addSectionHeader("Luminous contour glow");
         LinearLayout contourCard = addGroupCard();

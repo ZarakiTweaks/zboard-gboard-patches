@@ -306,6 +306,7 @@ public final class ZBoardKeyboardRuntime {
     public static void onInputViewAttached(View inputView) {
         try {
             if (inputView == null) return;
+            ensureEmojiFastAccessEnabled(inputView.getContext());
             SessionState state = getOrCreateSession(inputView);
             activeSessionRef = new WeakReference<>(state);
             cancelPendingCleanup(state);
@@ -313,6 +314,22 @@ public final class ZBoardKeyboardRuntime {
             state.structureDirty = true;
             installObservers(inputView, state);
             applyIfReady(inputView, state);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static volatile boolean sFastAccessChecked;
+
+    private static void ensureEmojiFastAccessEnabled(Context context) {
+        if (sFastAccessChecked || context == null) return;
+        sFastAccessChecked = true;
+        try {
+            if (!ZBoardPrefs.isUserUnlocked(context)) return;
+            android.content.SharedPreferences gboardPrefs = context.getSharedPreferences(
+                    context.getPackageName() + "_preferences", Context.MODE_PRIVATE);
+            if (!gboardPrefs.contains("enable_fast_access_bar")) {
+                gboardPrefs.edit().putBoolean("enable_fast_access_bar", true).apply();
+            }
         } catch (Throwable ignored) {
         }
     }
@@ -862,14 +879,7 @@ public final class ZBoardKeyboardRuntime {
             ZBoardPrefs.Config cfg,
             ZBoardPalette palette,
             float density) {
-        boolean circleKeys = false;
-        try {
-            circleKeys = root.getContext()
-                    .getSharedPreferences(ZBoardPrefs.PREFS_NAME, Context.MODE_PRIVATE)
-                    .getBoolean("circle_keys", false);
-        } catch (Throwable ignored) {
-        }
-        float keyRadiusPx = circleKeys ? 999f : (cfg.keyCornerDp * density);
+        float keyRadiusPx = cfg.keyCornerDp * density;
         boolean keyContour = cfg.contourEnabled && cfg.keyContourEnabled;
         float keyLine = keyContour ? palette.keyContourLineAlpha : 0f;
         float keyGlow = keyContour ? palette.keyInnerGlowAlpha : 0f;
@@ -972,7 +982,7 @@ public final class ZBoardKeyboardRuntime {
                     break;
 
                 case KIND_LETTER_KEY:
-                    applyGlassKey(v, circleKeys ? CouiGlassKeyDrawable.ROLE_CIRCLE_PILL : CouiGlassKeyDrawable.ROLE_LETTER,
+                    applyGlassKey(v, CouiGlassKeyDrawable.ROLE_LETTER,
                             palette.letterKeyFill, palette.modifierActivatedFill,
                             keyRadiusPx, keyLine, keyGlow, false, palette, density, state);
                     styleKeyContent(v, false, forceTextColors, lettersUppercase, cfg, keyTypeface,
@@ -1449,10 +1459,9 @@ public final class ZBoardKeyboardRuntime {
             Rect visualInset = extractVisualInset(current, role, density);
             if (role == CouiGlassKeyDrawable.ROLE_LETTER
                     || role == CouiGlassKeyDrawable.ROLE_MODIFIER
-                    || role == CouiGlassKeyDrawable.ROLE_SPACE
-                    || (role == CouiGlassKeyDrawable.ROLE_CIRCLE_PILL && view.getTag() instanceof String s && s.startsWith(".keytop"))) {
-                // Uniform horizontal & symmetric vertical key spacing across letters, circles, spacebar, and modifiers.
-                normalizeKeyVisualInset(visualInset, view, CouiGlassKeyDrawable.ROLE_LETTER, density);
+                    || role == CouiGlassKeyDrawable.ROLE_SPACE) {
+                // Uniform horizontal key spacing across letters, spacebar, and modifiers.
+                normalizeKeyVisualInset(visualInset, view, role, density);
             } else if (role == CouiGlassKeyDrawable.ROLE_CHIP && visualInset.isEmpty()) {
                 int p = Math.round(3.5f * density);
                 visualInset.set(p, p, p, p);
@@ -1904,16 +1913,9 @@ public final class ZBoardKeyboardRuntime {
         if (tag.contains(".for-action-key")) return;
 
         if (view instanceof TextView tv) {
-            boolean circleKeys = false;
-            try {
-                circleKeys = view.getContext()
-                        .getSharedPreferences(ZBoardPrefs.PREFS_NAME, Context.MODE_PRIVATE)
-                        .getBoolean("circle_keys", false);
-            } catch (Throwable ignored) {
-            }
             boolean isSubLabel = tag.contains(".label.secondary") || tag.contains("sub_label");
             if (isSubLabel) {
-                float targetAlpha = (cfg.hideSubLabels || circleKeys) ? 0f : 1f;
+                float targetAlpha = cfg.hideSubLabels ? 0f : 1f;
                 if (Math.abs(tv.getAlpha() - targetAlpha) > 0.01f) {
                     tv.setAlpha(targetAlpha);
                 }
@@ -1934,21 +1936,7 @@ public final class ZBoardKeyboardRuntime {
                 applyKeyTypeface(tv, keyTypeface, state);
             }
             if (!isSubLabel) {
-                int effectiveScalePct = circleKeys
-                        ? Math.max(75, Math.round(cfg.keyFontScalePct * 0.90f))
-                        : cfg.keyFontScalePct;
-                applyKeyFontScale(tv, effectiveScalePct, state);
-                if (circleKeys) {
-                    tv.setGravity(android.view.Gravity.CENTER);
-                    tv.setIncludeFontPadding(false);
-                    tv.setPadding(tv.getPaddingLeft(), 0, tv.getPaddingRight(), 0);
-                    if (tv.getLayoutParams() instanceof ViewGroup.MarginLayoutParams mlp
-                            && (mlp.topMargin != 0 || mlp.bottomMargin != 0)) {
-                        mlp.topMargin = 0;
-                        mlp.bottomMargin = 0;
-                        tv.setLayoutParams(mlp);
-                    }
-                }
+                applyKeyFontScale(tv, cfg.keyFontScalePct, state);
             }
             if (forceTextColors) {
                 int color = isSubLabel ? secondaryColor : primaryColor;

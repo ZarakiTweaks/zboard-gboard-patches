@@ -153,14 +153,24 @@ public final class ZBoardUndoThemeHelper {
     }
 
     private static boolean isEmojiOrMediaView(View v) {
+        if (v instanceof TextView tv && tv.getText() != null) {
+            String text = tv.getText().toString();
+            for (int i = 0; i < text.length(); ) {
+                int cp = text.codePointAt(i);
+                if (cp >= 0x1F000 || (cp >= 0x2600 && cp <= 0x27BF)) {
+                    return true;
+                }
+                i += Character.charCount(cp);
+            }
+        }
         String cls = v.getClass().getName().toLowerCase();
-        if (cls.contains("emoji") || cls.contains("sticker") || cls.contains("gif")) {
+        if (cls.contains("emoji") || cls.contains("sticker") || cls.contains("gif") || cls.contains("fastaccess")) {
             return true;
         }
         Object rawTag = v.getTag();
         if (rawTag instanceof String tag) {
             String lower = tag.toLowerCase();
-            if (lower.contains("emoji") || lower.contains("sticker") || lower.contains("gif")) {
+            if (lower.contains("emoji") || lower.contains("sticker") || lower.contains("gif") || lower.contains("fast_access")) {
                 return true;
             }
         }
@@ -168,7 +178,7 @@ public final class ZBoardUndoThemeHelper {
         if (id != View.NO_ID) {
             try {
                 String entry = v.getResources().getResourceEntryName(id).toLowerCase();
-                if (entry.contains("emoji") || entry.contains("sticker") || entry.contains("gif")) {
+                if (entry.contains("emoji") || entry.contains("sticker") || entry.contains("gif") || entry.contains("fast_access")) {
                     return true;
                 }
             } catch (Resources.NotFoundException ignored) {
