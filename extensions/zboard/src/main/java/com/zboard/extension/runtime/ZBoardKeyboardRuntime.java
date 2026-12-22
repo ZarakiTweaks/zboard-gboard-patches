@@ -848,7 +848,10 @@ public final class ZBoardKeyboardRuntime {
         View headerArea = state.mainHeaderArea != null ? state.mainHeaderArea.get() : null;
         if (headerArea != null && headerArea.isAttachedToWindow()) {
             applyHeaderPadding(headerArea, cfg.sidePaddingDp, density, state);
+            ZBoardUndoThemeHelper.applyRecursive(headerArea, palette.dark);
+            applyHeaderTextColorRecursive(headerArea, palette.dark ? 0xFFFFFFFF : 0xFF14171D);
         }
+        ZBoardUndoThemeHelper.applyRecursive(root, palette.dark);
         applyBodySidePadding(state, cfg.sidePaddingDp, density);
 
         // 2. Right-align pinned draggable tools inside AccessPointsBar next to Mic (with toolbox left)
@@ -1056,6 +1059,25 @@ public final class ZBoardKeyboardRuntime {
         int padTop = Math.max(orig.top, Math.round(7f * density));
         if (root.getPaddingTop() != padTop) {
             root.setPadding(orig.left, padTop, orig.right, orig.bottom);
+        }
+    }
+
+    private static void applyHeaderTextColorRecursive(View view, int color) {
+        if (view == null) return;
+        try {
+            if (view instanceof TextView tv) {
+                tv.setTextColor(color);
+                tv.setIncludeFontPadding(false);
+            } else if (view instanceof ImageView iv) {
+                iv.setImageTintList(ColorStateList.valueOf(color));
+                iv.setImageTintMode(PorterDuff.Mode.SRC_IN);
+                iv.setAlpha(1.0f);
+            } else if (view instanceof ViewGroup vg) {
+                for (int i = 0, n = vg.getChildCount(); i < n; i++) {
+                    applyHeaderTextColorRecursive(vg.getChildAt(i), color);
+                }
+            }
+        } catch (Throwable ignored) {
         }
     }
 
