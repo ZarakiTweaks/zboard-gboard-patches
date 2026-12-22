@@ -1449,9 +1449,10 @@ public final class ZBoardKeyboardRuntime {
             Rect visualInset = extractVisualInset(current, role, density);
             if (role == CouiGlassKeyDrawable.ROLE_LETTER
                     || role == CouiGlassKeyDrawable.ROLE_MODIFIER
-                    || role == CouiGlassKeyDrawable.ROLE_SPACE) {
-                // Uniform horizontal key spacing across letters, spacebar, and modifiers.
-                normalizeKeyVisualInset(visualInset, view, role, density);
+                    || role == CouiGlassKeyDrawable.ROLE_SPACE
+                    || (role == CouiGlassKeyDrawable.ROLE_CIRCLE_PILL && view.getTag() instanceof String s && s.startsWith(".keytop"))) {
+                // Uniform horizontal & symmetric vertical key spacing across letters, circles, spacebar, and modifiers.
+                normalizeKeyVisualInset(visualInset, view, CouiGlassKeyDrawable.ROLE_LETTER, density);
             } else if (role == CouiGlassKeyDrawable.ROLE_CHIP && visualInset.isEmpty()) {
                 int p = Math.round(3.5f * density);
                 visualInset.set(p, p, p, p);
@@ -1940,6 +1941,13 @@ public final class ZBoardKeyboardRuntime {
                 if (circleKeys) {
                     tv.setGravity(android.view.Gravity.CENTER);
                     tv.setIncludeFontPadding(false);
+                    tv.setPadding(tv.getPaddingLeft(), 0, tv.getPaddingRight(), 0);
+                    if (tv.getLayoutParams() instanceof ViewGroup.MarginLayoutParams mlp
+                            && (mlp.topMargin != 0 || mlp.bottomMargin != 0)) {
+                        mlp.topMargin = 0;
+                        mlp.bottomMargin = 0;
+                        tv.setLayoutParams(mlp);
+                    }
                 }
             }
             if (forceTextColors) {

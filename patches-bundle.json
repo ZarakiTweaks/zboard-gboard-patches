@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-23T00:20:00",
-  "description": "### Z-Board v1.5.2\n\n* **Fix Missing Color Emojis in Emoji Row**: Skips `BitmapDrawable` images inside `ZBoardUndoThemeHelper.forceHeaderContrast(...)` so `SRC_IN` white tinting never turns color emojis, stickers, or thumbnails solid white/blank.\n* **Center Letters Inside Circle Keys**: Applies `Gravity.CENTER` and `includeFontPadding = false` to letter `TextView`s when **Circle** key style is active so every letter aligns dead-center inside its circle.",
-  "download_url": "https://github.com/ZarakiTweaks/zboard-gboard-patches/releases/download/v1.5.2/patches-1.5.2.mpp",
+  "created_at": "2026-12-23T00:28:00",
+  "description": "### Z-Board v1.5.3\n\n* **Fix Circle Key Letter Alignment**: Normalizes `visualInset` symmetrically for `.keytop` views in **Circle** mode and clears asymmetric vertical padding/margins on keycap `TextView`s so letters sit dead-center inside every circle.",
+  "download_url": "https://github.com/ZarakiTweaks/zboard-gboard-patches/releases/download/v1.5.3/patches-1.5.3.mpp",
   "signature_download_url": "",
-  "version": "1.5.2"
+  "version": "1.5.3"
 }
