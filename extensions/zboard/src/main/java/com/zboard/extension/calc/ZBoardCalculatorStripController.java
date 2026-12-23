@@ -166,7 +166,14 @@ public final class ZBoardCalculatorStripController {
             }
             hideCenterStripSiblings(strip, chip);
             positionOverCenter(chip, strip, host);
-            if (changed || wasHidden) bg.triggerShimmerOnce();
+            if (changed || wasHidden) {
+                bg.triggerShimmerOnce();
+                strip.post(() -> {
+                    if (chip.getVisibility() == View.VISIBLE) {
+                        hideCenterStripSiblings(strip, chip);
+                    }
+                });
+            }
 
             final String expr = result.sourceExpression;
             final String val = result.formattedValue;
@@ -201,8 +208,8 @@ public final class ZBoardCalculatorStripController {
         strip.getLocationInWindow(stripLoc);
         int stripW = strip.getWidth();
         if (stripW <= 0) return;
-        float leftBound = stripLoc[0] + stripW * 0.16f;
-        float rightBound = stripLoc[0] + stripW * 0.84f;
+        float leftBound = stripLoc[0] + stripW * 0.14f;
+        float rightBound = stripLoc[0] + stripW * 0.86f;
         hideCenterRecursive(strip, chip, leftBound, rightBound);
     }
 
@@ -213,13 +220,15 @@ public final class ZBoardCalculatorStripController {
             if (child == chip || CHIP_TAG.equals(child.getTag())) continue;
             if (child.getVisibility() != View.VISIBLE || child.getWidth() <= 0) continue;
             child.getLocationInWindow(loc);
-            float cx = loc[0] + child.getWidth() * 0.5f;
-            boolean fitsInsideCenter = loc[0] >= leftBound - 8f && (loc[0] + child.getWidth()) <= rightBound + 8f;
+            int cl = loc[0];
+            int cr = cl + child.getWidth();
+            // Skip outer left toolbox & right mic buttons
+            boolean isOuterEdge = cr <= leftBound || cl >= rightBound;
+            if (isOuterEdge) continue;
+            boolean fitsInsideCenter = cl >= leftBound && cr <= rightBound;
             if (fitsInsideCenter) {
                 child.setTag(0x7A626301, Boolean.TRUE);
                 child.setVisibility(View.INVISIBLE);
-            } else if (child instanceof ViewGroup sub && cx >= leftBound && cx <= rightBound) {
-                hideCenterRecursive(sub, chip, leftBound, rightBound);
             } else if (child instanceof ViewGroup sub) {
                 hideCenterRecursive(sub, chip, leftBound, rightBound);
             }
