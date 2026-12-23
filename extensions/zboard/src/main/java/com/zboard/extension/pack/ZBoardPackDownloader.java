@@ -11,7 +11,9 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -25,8 +27,20 @@ public final class ZBoardPackDownloader {
     private static final int MAX_REDIRECTS = 5;
     private static final long MAX_BYTES = 45L * 1024L * 1024L;
 
-    private static final ExecutorService EXEC = Executors.newSingleThreadExecutor();
+    private static final ExecutorService EXEC = createIdleTimeoutExecutor();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
+
+    private static ExecutorService createIdleTimeoutExecutor() {
+        ThreadPoolExecutor pool = new ThreadPoolExecutor(
+                1, 1, 15L, TimeUnit.SECONDS, new LinkedBlockingQueue<>(),
+                r -> {
+                    Thread t = new Thread(r, "ZBoardPackDL");
+                    t.setDaemon(true);
+                    return t;
+                });
+        pool.allowCoreThreadTimeOut(true);
+        return pool;
+    }
 
     public interface Callback {
         void onProgress(int percent);

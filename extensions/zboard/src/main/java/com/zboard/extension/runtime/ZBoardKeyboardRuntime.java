@@ -93,6 +93,18 @@ public final class ZBoardKeyboardRuntime {
 
     public static void onServiceFinishInputView() {
         sActiveEditorInfo = null;
+        sActiveServiceRef = null;
+        DampedSpringEngine.get().resetAll();
+        try {
+            SessionState state = activeSessionRef != null ? activeSessionRef.get() : null;
+            if (state != null) {
+                View hdr = state.mainHeaderArea != null ? state.mainHeaderArea.get() : null;
+                if (hdr instanceof ViewGroup vg) {
+                    ZBoardCalculatorStripController.hideIfPresent(vg);
+                }
+            }
+        } catch (Throwable ignored) {
+        }
     }
 
     private static void refreshInlineCalculator() {
@@ -134,7 +146,11 @@ public final class ZBoardKeyboardRuntime {
 
     public static void onAccessPointsPanelVisibilityChanged(View panelView, int visibility) {
         try {
-            if (panelView == null || visibility != View.VISIBLE) return;
+            if (panelView == null) return;
+            if (visibility != View.VISIBLE) {
+                detachPanelLayoutHook(panelView);
+                return;
+            }
             ensurePanelLayoutHook(panelView);
             styleAccessPointsPanel(panelView);
             panelView.post(() -> styleAccessPointsPanel(panelView));
@@ -149,14 +165,40 @@ public final class ZBoardKeyboardRuntime {
             if (vto == null || !vto.isAlive()) return;
             ViewTreeObserver.OnGlobalLayoutListener listener = () -> {
                 try {
-                    if (panelView.isAttachedToWindow() && panelView.getVisibility() == View.VISIBLE) {
-                        styleAccessPointsPanel(panelView);
+                    if (!panelView.isAttachedToWindow() || panelView.getVisibility() != View.VISIBLE) {
+                        detachPanelLayoutHook(panelView);
+                        return;
                     }
+                    styleAccessPointsPanel(panelView);
                 } catch (Throwable ignored) {
                 }
             };
             vto.addOnGlobalLayoutListener(listener);
             PANEL_HOOKS.put(panelView, listener);
+            panelView.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override
+                public void onViewAttachedToWindow(View v) {
+                }
+
+                @Override
+                public void onViewDetachedFromWindow(View v) {
+                    detachPanelLayoutHook(v);
+                    v.removeOnAttachStateChangeListener(this);
+                }
+            });
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void detachPanelLayoutHook(View panelView) {
+        if (panelView == null) return;
+        ViewTreeObserver.OnGlobalLayoutListener listener = PANEL_HOOKS.remove(panelView);
+        if (listener == null) return;
+        try {
+            ViewTreeObserver vto = panelView.getViewTreeObserver();
+            if (vto != null && vto.isAlive()) {
+                vto.removeOnGlobalLayoutListener(listener);
+            }
         } catch (Throwable ignored) {
         }
     }
@@ -471,7 +513,11 @@ public final class ZBoardKeyboardRuntime {
                 }
                 return true;
             };
-            ViewTreeObserver.OnGlobalLayoutListener globalLayout = () -> state.structureDirty = true;
+            ViewTreeObserver.OnGlobalLayoutListener globalLayout = () -> {
+                if (!state.hiding) {
+                    state.structureDirty = true;
+                }
+            };
             vto.addOnPreDrawListener(preDraw);
             vto.addOnGlobalLayoutListener(globalLayout);
             state.vto = vto;
@@ -480,7 +526,9 @@ public final class ZBoardKeyboardRuntime {
         }
         if (state.layoutListener == null) {
             View.OnLayoutChangeListener layout = (v, l, t, r, b, ol, ot, or, ob) -> {
-                state.structureDirty = true;
+                if (!state.hiding && (l != ol || t != ot || r != or || b != ob)) {
+                    state.structureDirty = true;
+                }
             };
             inputView.addOnLayoutChangeListener(layout);
             state.layoutListener = layout;
@@ -942,11 +990,7 @@ public final class ZBoardKeyboardRuntime {
         View headerArea = state.mainHeaderArea != null ? state.mainHeaderArea.get() : null;
         if (headerArea != null && headerArea.isAttachedToWindow()) {
             applyHeaderPadding(headerArea, cfg.sidePaddingDp, density, state);
-            ZBoardUndoThemeHelper.forceHeaderContrast(headerArea, palette.dark);
         }
-        ZBoardUndoThemeHelper.forceTopStripContrast(root, root, palette.dark);
-        ZBoardUndoThemeHelper.applyRecursive(root, palette.dark);
-        refreshInlineCalculator();
         applyBodySidePadding(state, cfg.sidePaddingDp, density);
 
         // 2. Right-align pinned draggable tools inside AccessPointsBar next to Mic (with toolbox left)
@@ -1139,6 +1183,7 @@ public final class ZBoardKeyboardRuntime {
                     break;
             }
         }
+        // Also ensure Z-Board header/Undo contrast runs ONCE after glass styling (no-op if already styled)
         ZBoardUndoThemeHelper.forceTopStripContrast(root, root, palette.dark);
         ZBoardUndoThemeHelper.applyRecursive(root, palette.dark);
     }
@@ -1493,8 +1538,9 @@ public final class ZBoardKeyboardRuntime {
             view.setBackground(glass);
         }
 
-        // Guard against stuck-pressed state after switching keyboard panels (e.g. Emoji -> QWERTY)
-        if (!view.isPressed()) {
+        // Guard against stuck-pressed state after switching keyboard panels (e.g. Emoji -> QWERTY),
+        // without wiping active spring bounces or neighbor proximity glows!
+        if (!view.isPressed() && !DampedSpringEngine.get().isKeyAnimating(view)) {
             if (view.getScaleX() != 1f || view.getScaleY() != 1f) {
                 view.setScaleX(1f);
                 view.setScaleY(1f);

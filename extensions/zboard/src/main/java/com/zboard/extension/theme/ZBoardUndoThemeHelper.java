@@ -120,14 +120,16 @@ public final class ZBoardUndoThemeHelper {
     public static void forceHeaderContrast(View view, boolean isDark) {
         if (view == null) return;
         int solidColor = isDark ? DARK_ENABLED_FG : LIGHT_ENABLED_FG;
-        ColorStateList fg = ColorStateList.valueOf(solidColor);
         try {
             if ("zboard_calc_center_pill".equals(view.getTag()) || isDividerView(view) || isEmojiOrMediaView(view)) return;
-            view.setAlpha(1.0f);
+            if (view.getAlpha() < 0.99f) {
+                view.setAlpha(1.0f);
+            }
             if (view instanceof TextView tv) {
-                tv.setTextColor(solidColor);
-                tv.getPaint().setColor(solidColor);
-                tv.setAlpha(1.0f);
+                if (tv.getCurrentTextColor() != solidColor) {
+                    tv.setTextColor(solidColor);
+                    tv.getPaint().setColor(solidColor);
+                }
                 if (tv.getText() instanceof android.text.Spannable sp) {
                     android.text.style.ForegroundColorSpan[] spans = sp.getSpans(0, sp.length(), android.text.style.ForegroundColorSpan.class);
                     for (android.text.style.ForegroundColorSpan s : spans) {
@@ -138,11 +140,13 @@ public final class ZBoardUndoThemeHelper {
                 Drawable d = iv.getDrawable();
                 // Never tint BitmapDrawable (color emojis, stickers, GIFs, clipboard thumbnails)
                 if (d instanceof android.graphics.drawable.BitmapDrawable) return;
-                if (d != null) d.clearColorFilter();
-                iv.clearColorFilter();
-                iv.setImageTintMode(PorterDuff.Mode.SRC_IN);
-                iv.setImageTintList(fg);
-                iv.setAlpha(1.0f);
+                ColorStateList curTint = iv.getImageTintList();
+                if (curTint == null || curTint.getDefaultColor() != solidColor || iv.getImageTintMode() != PorterDuff.Mode.SRC_IN) {
+                    if (d != null) d.clearColorFilter();
+                    iv.clearColorFilter();
+                    iv.setImageTintMode(PorterDuff.Mode.SRC_IN);
+                    iv.setImageTintList(ColorStateList.valueOf(solidColor));
+                }
             } else if (view instanceof ViewGroup vg) {
                 for (int i = 0, n = vg.getChildCount(); i < n; i++) {
                     forceHeaderContrast(vg.getChildAt(i), isDark);
@@ -230,30 +234,37 @@ public final class ZBoardUndoThemeHelper {
 
     private static void styleUndoView(View v, boolean isDark) {
         int solidColor = isDark ? DARK_ENABLED_FG : LIGHT_ENABLED_FG;
-        ColorStateList fg = ColorStateList.valueOf(solidColor);
-        // Prevent double-dimming on both the view and its immediate pill container
-        v.setAlpha(1.0f);
-        if (v.getParent() instanceof View parent) {
+        // Prevent double-dimming on both the view and its immediate pill container (no-op if already 1.0f)
+        if (v.getAlpha() < 0.99f) {
+            v.setAlpha(1.0f);
+        }
+        if (v.getParent() instanceof View parent && parent.getAlpha() < 0.99f) {
             parent.setAlpha(1.0f);
         }
 
         if (v instanceof ImageView iv) {
             Drawable d = iv.getDrawable();
-            if (d != null) d.clearColorFilter();
-            iv.clearColorFilter();
-            iv.setImageTintMode(PorterDuff.Mode.SRC_IN);
-            iv.setImageTintList(fg);
+            if (d instanceof android.graphics.drawable.BitmapDrawable) return;
+            ColorStateList curTint = iv.getImageTintList();
+            if (curTint == null || curTint.getDefaultColor() != solidColor || iv.getImageTintMode() != PorterDuff.Mode.SRC_IN) {
+                if (d != null) d.clearColorFilter();
+                iv.clearColorFilter();
+                iv.setImageTintMode(PorterDuff.Mode.SRC_IN);
+                iv.setImageTintList(ColorStateList.valueOf(solidColor));
+            }
         }
 
         if (v instanceof TextView tv) {
-            tv.setTextColor(solidColor);
-            tv.setAlpha(1.0f);
+            if (tv.getCurrentTextColor() != solidColor) {
+                tv.setTextColor(solidColor);
+            }
             if (tv.getText() instanceof android.text.Spannable sp) {
                 android.text.style.ForegroundColorSpan[] spans = sp.getSpans(0, sp.length(), android.text.style.ForegroundColorSpan.class);
                 for (android.text.style.ForegroundColorSpan s : spans) {
                     sp.removeSpan(s);
                 }
             }
+            ColorStateList fg = ColorStateList.valueOf(solidColor);
             for (Drawable d : tv.getCompoundDrawablesRelative()) {
                 if (d != null) d.mutate().setTintList(fg);
             }

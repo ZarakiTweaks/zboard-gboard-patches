@@ -53,6 +53,25 @@ public final class ZBoardCalculatorStripController {
         return false;
     }
 
+    public static void hideIfPresent(ViewGroup strip) {
+        if (strip == null) return;
+        try {
+            ViewGroup host = findSafeOverlayHost(strip);
+            View existing = host != null ? host.findViewWithTag(CHIP_TAG) : strip.findViewWithTag(CHIP_TAG);
+            if (existing != null) {
+                existing.animate().cancel();
+                if (existing.getVisibility() != View.GONE) {
+                    existing.setClickable(false);
+                    existing.setVisibility(View.GONE);
+                }
+            }
+            restoreStripSiblings(strip);
+            sLastTail = "";
+            sLastResult = "none";
+        } catch (Throwable ignored) {
+        }
+    }
+
     public static void updateStrip(ViewGroup strip, InputConnection ic, EditorInfo info,
                                    boolean enabled, boolean showEqualsPrefix, boolean contourEnabled,
                                    boolean shimmerEnabled, int tier, int accentColor,
@@ -60,11 +79,14 @@ public final class ZBoardCalculatorStripController {
         if (strip == null) return;
         sHookHits++;
         try {
-            View existing = strip.findViewWithTag(CHIP_TAG);
-            if (!enabled || ic == null || isSensitiveField(info)) {
+            ViewGroup host = findSafeOverlayHost(strip);
+            View existing = host != null ? host.findViewWithTag(CHIP_TAG) : strip.findViewWithTag(CHIP_TAG);
+            if (!enabled || ic == null || isSensitiveField(info) || strip.getVisibility() != View.VISIBLE) {
                 sLastTail = isSensitiveField(info) ? "••••" : "";
                 sLastResult = "none";
-                if (existing != null) {
+                restoreStripSiblings(strip);
+                if (existing != null && existing.getVisibility() != View.GONE) {
+                    existing.animate().cancel();
                     existing.setClickable(false);
                     existing.setVisibility(View.GONE);
                 }
@@ -73,13 +95,19 @@ public final class ZBoardCalculatorStripController {
 
             CharSequence before = ic.getTextBeforeCursor(64, 0);
             String tailStr = before == null ? "" : before.toString();
-            sLastTail = tailStr.length() > 24 ? tailStr.substring(tailStr.length() - 24) : tailStr;
+            String shortTail = tailStr.length() > 24 ? tailStr.substring(tailStr.length() - 24) : tailStr;
+            if (shortTail.equals(sLastTail) && existing != null) {
+                // Fast exit when text didn't change — prevents requestLayout/redraw churn
+                return;
+            }
+            sLastTail = shortTail;
 
             ZBoardCalculatorEngine.CalcResult result = ZBoardCalculatorEngine.evaluateTrailing(tailStr);
             if (result == null) {
                 sLastResult = "none";
                 restoreStripSiblings(strip);
-                if (existing != null) {
+                if (existing != null && existing.getVisibility() != View.GONE) {
+                    existing.animate().cancel();
                     existing.setClickable(false);
                     existing.setVisibility(View.GONE);
                 }
@@ -89,12 +117,10 @@ public final class ZBoardCalculatorStripController {
             sLastResult = result.formattedValue;
             sAnchorInfo = "Tier 3 (" + strip.getWidth() + "x" + strip.getHeight() + "px)";
 
-            float d = strip.getResources().getDisplayMetrics().density;
-            ViewGroup host = findSafeOverlayHost(strip);
             if (host == null) return;
-
-            View existingHost = host.findViewWithTag(CHIP_TAG);
-            TextView chip = existingHost instanceof TextView ? (TextView) existingHost : createCapsule(host.getContext(), d);
+            float d = strip.getResources().getDisplayMetrics().density;
+            TextView chip = existing instanceof TextView ? (TextView) existing : createCapsule(host.getContext(), d);
+            boolean newlyAdded = false;
             if (chip.getParent() == null) {
                 if (host instanceof android.widget.FrameLayout) {
                     android.widget.FrameLayout.LayoutParams flp = new android.widget.FrameLayout.LayoutParams(
@@ -104,6 +130,7 @@ public final class ZBoardCalculatorStripController {
                     chip.setLayoutParams(flp);
                 }
                 host.addView(chip);
+                newlyAdded = true;
             }
 
             ZBoardCalcCapsuleDrawable bg = chip.getBackground() instanceof ZBoardCalcCapsuleDrawable
@@ -111,24 +138,35 @@ public final class ZBoardCalculatorStripController {
                     : new ZBoardCalcCapsuleDrawable(d);
             boolean isOled = palette == ZBoardCorrectionThemeHelper.OLED_BLACK;
             bg.configure(palette.isDark, isOled, accentColor, tier, contourEnabled, shimmerEnabled);
-            chip.setBackground(bg);
-            chip.setTextColor(bg.getRecommendedTextColor());
-            chip.setElevation(24f * d);
-            chip.setTranslationZ(24f * d);
-
-            int padPx = Math.round(bg.getGlowPadPx());
-            chip.setPadding(padPx + Math.round(16f * d), padPx + Math.round(4f * d),
-                    padPx + Math.round(16f * d), padPx + Math.round(4f * d));
+            if (chip.getBackground() != bg) {
+                chip.setBackground(bg);
+            }
+            int textColor = bg.getRecommendedTextColor();
+            if (chip.getCurrentTextColor() != textColor) {
+                chip.setTextColor(textColor);
+            }
+            if (newlyAdded) {
+                chip.setElevation(24f * d);
+                chip.setTranslationZ(24f * d);
+                int padPx = Math.round(bg.getGlowPadPx());
+                chip.setPadding(padPx + Math.round(16f * d), padPx + Math.round(4f * d),
+                        padPx + Math.round(16f * d), padPx + Math.round(4f * d));
+            }
 
             final String display = showEqualsPrefix ? "= " + result.formattedValue : result.formattedValue;
             final boolean changed = !display.contentEquals(chip.getText() == null ? "" : chip.getText());
-            chip.setText(display);
-            chip.setClickable(true);
-            chip.setVisibility(View.VISIBLE);
-            chip.bringToFront();
+            if (changed) {
+                chip.setText(display);
+            }
+            boolean wasHidden = chip.getVisibility() != View.VISIBLE;
+            if (wasHidden) {
+                chip.setClickable(true);
+                chip.setVisibility(View.VISIBLE);
+                chip.bringToFront();
+            }
             hideCenterStripSiblings(strip, chip);
             positionOverCenter(chip, strip, host);
-            if (changed) bg.triggerShimmerOnce();
+            if (changed || wasHidden) bg.triggerShimmerOnce();
 
             final String expr = result.sourceExpression;
             final String val = result.formattedValue;

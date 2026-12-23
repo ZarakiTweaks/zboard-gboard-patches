@@ -39,6 +39,8 @@ public final class ZBoardPopupRuntime {
         if (visibility == View.VISIBLE) {
             ensurePreDrawGuard(popupView);
             applyPopupBehavior(popupView, true);
+        } else {
+            detachPreDrawGuard(popupView);
         }
     }
 
@@ -49,15 +51,41 @@ public final class ZBoardPopupRuntime {
             if (vto == null || !vto.isAlive()) return;
             ViewTreeObserver.OnPreDrawListener listener = () -> {
                 try {
-                    if (popupView.isAttachedToWindow() && popupView.getVisibility() == View.VISIBLE) {
-                        enforcePreDrawState(popupView);
+                    if (!popupView.isAttachedToWindow() || popupView.getVisibility() != View.VISIBLE) {
+                        detachPreDrawGuard(popupView);
+                        return true;
                     }
+                    enforcePreDrawState(popupView);
                 } catch (Throwable ignored) {
                 }
                 return true;
             };
             vto.addOnPreDrawListener(listener);
             PRE_DRAW_HOOKS.put(popupView, listener);
+            popupView.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override
+                public void onViewAttachedToWindow(View v) {
+                }
+
+                @Override
+                public void onViewDetachedFromWindow(View v) {
+                    detachPreDrawGuard(v);
+                    v.removeOnAttachStateChangeListener(this);
+                }
+            });
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void detachPreDrawGuard(View popupView) {
+        if (popupView == null) return;
+        ViewTreeObserver.OnPreDrawListener listener = PRE_DRAW_HOOKS.remove(popupView);
+        if (listener == null) return;
+        try {
+            ViewTreeObserver vto = popupView.getViewTreeObserver();
+            if (vto != null && vto.isAlive()) {
+                vto.removeOnPreDrawListener(listener);
+            }
         } catch (Throwable ignored) {
         }
     }
@@ -161,17 +189,16 @@ public final class ZBoardPopupRuntime {
 
         boolean isPopupBubble = bg != null && (tag.contains(".popup") || view instanceof ViewGroup);
         if (isPopupBubble && !tag.contains(".popup-highlight")) {
-            // Strip Material tint & circular outline clip so the clean monochrome rounded card renders purely
-            view.setBackgroundTintList(null);
-            view.setClipToOutline(false);
-            view.setOutlineProvider(null);
-            view.setElevation(0f);
-            view.setStateListAnimator(null);
-
+            // Strip Material tint & circular outline clip only once so we don't trigger 120fps relayout
             CouiGlassKeyDrawable glass;
             if (bg instanceof CouiGlassKeyDrawable existing) {
                 glass = existing;
             } else {
+                view.setBackgroundTintList(null);
+                view.setClipToOutline(false);
+                view.setOutlineProvider(null);
+                view.setElevation(0f);
+                view.setStateListAnimator(null);
                 Rect pad = new Rect();
                 boolean hasPad = bg.getPadding(pad);
                 glass = new CouiGlassKeyDrawable(
@@ -206,7 +233,10 @@ public final class ZBoardPopupRuntime {
                 tv.setTypeface(tf);
             }
             // Crisp monochrome glyph (pure white in dark mode, deep charcoal ink in light mode)
-            tv.setTextColor(palette.dark ? 0xF5FFFFFF : 0xE6000000);
+            int targetColor = palette.dark ? 0xF5FFFFFF : 0xE6000000;
+            if (tv.getCurrentTextColor() != targetColor) {
+                tv.setTextColor(targetColor);
+            }
         }
 
         if (view instanceof ViewGroup group) {

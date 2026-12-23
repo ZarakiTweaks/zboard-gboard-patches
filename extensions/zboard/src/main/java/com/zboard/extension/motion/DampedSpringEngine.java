@@ -48,6 +48,10 @@ public final class DampedSpringEngine implements Choreographer.FrameCallback {
         return INSTANCE;
     }
 
+    public boolean isKeyAnimating(View view) {
+        return view != null && activeKeys.containsKey(view);
+    }
+
     public void updateLiveTouchScreenPos(float rawX, float rawY) {
         this.lastTouchScreenX = rawX;
         this.lastTouchScreenY = rawY;
