@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-23T15:20:00",
-  "description": "### Z-Board v1.6.4\n\n* **Restore Surrounding Key Neighbor Glow**: Added `DampedSpringEngine.isKeyAnimating(view)` guard in `ZBoardKeyboardRuntime.applyGlassKey(...)` so layout passes while typing no longer wipe `neighborGlowProgress` on unpressed adjacent keys.\n* **Fix Continuous Background Activity & Battery Drain**:\n  * Detached leaked `OnPreDrawListener` / `OnGlobalLayoutListener` hooks in `ZBoardPopupRuntime` and `AccessPointsPanelV2` when hidden or detached, and guarded redundant view setters.\n  * Replaced infinite redraw churn inside `ZBoardKeyboardRuntime.applyTargets(...)` and `ZBoardUndoThemeHelper` (removed duplicate contrast passes, added value-equality guards, ignored no-op layout changes, cleaned up `onServiceFinishInputView()`).\n  * Short-circuited `ZBoardCalculatorStripController.updateStrip(...)` when input text is unchanged and fixed overlay host lookup so hidden chips clear properly.\n  * Switched `ZBoardPackDownloader` executor to a daemon pool with 15s idle timeout so no background thread lingers.",
-  "download_url": "https://github.com/ZarakiTweaks/zboard-gboard-patches/releases/download/v1.6.4/patches-1.6.4.mpp",
+  "created_at": "2026-12-23T15:28:00",
+  "description": "### Z-Board v1.6.5\n\n* **Boosted Adjacent Key Neighbor Glow**: Increased proximity radius (`76dp` → `96dp`), softened falloff (`pow 1.75` → `1.35`), and boosted dark-mode fill/rim glow alpha (`54/155` → `78/215`) so surrounding keys clearly illuminate on press.",
+  "download_url": "https://github.com/ZarakiTweaks/zboard-gboard-patches/releases/download/v1.6.5/patches-1.6.5.mpp",
   "signature_download_url": "",
-  "version": "1.6.4"
+  "version": "1.6.5"
 }

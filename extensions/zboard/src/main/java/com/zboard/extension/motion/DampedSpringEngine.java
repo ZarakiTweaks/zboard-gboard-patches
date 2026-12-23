@@ -216,7 +216,7 @@ public final class DampedSpringEngine implements Choreographer.FrameCallback {
         }
 
         // Tight neighborhood (~1-2 immediately adjacent keys) instead of sprawling across the board
-        float radiusPx = 76f * density;
+        float radiusPx = 96f * density;
         neighborScratch.clear();
         ZBoardKeyboardRuntime.collectNeighborKeyViews(
                 pressedKey, lightScreenX, lightScreenY, radiusPx, neighborScratch);
@@ -250,8 +250,8 @@ public final class DampedSpringEngine implements Choreographer.FrameCallback {
             if (dist >= radiusPx) continue;
 
             float proximity = clamp01(1f - dist / radiusPx);
-            float target = (float) Math.pow(proximity, 1.75) * 0.90f;
-            if (target < 0.08f) continue;
+            float target = (float) Math.pow(proximity, 1.35) * 1.0f;
+            if (target < 0.04f) continue;
 
             KeyAnimState nst = activeKeys.get(neighbor);
             if (nst == null) {
