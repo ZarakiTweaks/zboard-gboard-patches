@@ -362,6 +362,8 @@ public final class ZBoardKeyboardRuntime {
 
     private static String sCachedCustomFontPath = "";
     private static Typeface sCachedCustomFont;
+    private static String sCachedEmojiFontPath = "";
+    private static Typeface sCachedEmojiFont;
 
     private static Typeface resolveActiveKeyTypeface(Context context, ZBoardPrefs.Config cfg) {
         if (context != null) {
@@ -386,6 +388,29 @@ public final class ZBoardKeyboardRuntime {
             }
         }
         return cfg.oppoFontEnabled ? CouiTypefaceLoader.getKeyTypeface() : null;
+    }
+
+    private static Typeface resolveActiveEmojiTypeface(Context context) {
+        if (context == null) return null;
+        try {
+            String path = context.getSharedPreferences(ZBoardPrefs.PREFS_NAME, Context.MODE_PRIVATE)
+                    .getString("active_emoji_pack_path", "");
+            if (path == null || path.isEmpty()) return null;
+            if (path.equals(sCachedEmojiFontPath) && sCachedEmojiFont != null) {
+                return sCachedEmojiFont;
+            }
+            java.io.File f = new java.io.File(path);
+            if (f.exists()) {
+                Typeface custom = Typeface.createFromFile(f);
+                if (custom != null) {
+                    sCachedEmojiFontPath = path;
+                    sCachedEmojiFont = custom;
+                    return custom;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
     }
 
     private static volatile boolean sFastAccessChecked;

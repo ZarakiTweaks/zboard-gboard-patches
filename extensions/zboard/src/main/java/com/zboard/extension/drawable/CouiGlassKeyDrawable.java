@@ -303,8 +303,8 @@ public final class CouiGlassKeyDrawable extends Drawable {
                 float ly = neighborLightY - top;
                 float r = neighborRadiusPx;
                 int glowRgb = 0xFFFFFF;
-                int fillAlpha = Math.round(neighborGlowProgress * (dark ? 78f : 72f));
-                int rimAlpha = Math.round(neighborGlowProgress * (dark ? 215f : 190f));
+                int fillAlpha = Math.round(neighborGlowProgress * (dark ? 86f : 79f));
+                int rimAlpha = Math.round(neighborGlowProgress * (dark ? 237f : 209f));
 
                 if (fillAlpha > 1) {
                     neighborFillPaint.setShader(new RadialGradient(

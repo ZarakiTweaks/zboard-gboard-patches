@@ -1084,6 +1084,8 @@ public final class ZBoardSettingsActivity extends Activity {
         String key = isEmoji ? "active_emoji_pack_path" : "active_keycap_font_path";
         getSharedPreferences(ZBoardPrefs.PREFS_NAME, MODE_PRIVATE)
                 .edit().putString(key, file.getAbsolutePath()).apply();
+        // Bump config version so live keyboard immediately reloads the new font/emoji typeface
+        ZBoardPrefs.notifyChanged();
         try {
             Typeface tf = Typeface.createFromFile(file);
             if (tf != null && preview != null) preview.setTypeface(tf);

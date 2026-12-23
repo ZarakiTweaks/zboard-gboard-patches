@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-23T15:28:00",
-  "description": "### Z-Board v1.6.5\n\n* **Boosted Adjacent Key Neighbor Glow**: Increased proximity radius (`76dp` → `96dp`), softened falloff (`pow 1.75` → `1.35`), and boosted dark-mode fill/rim glow alpha (`54/155` → `78/215`) so surrounding keys clearly illuminate on press.",
-  "download_url": "https://github.com/ZarakiTweaks/zboard-gboard-patches/releases/download/v1.6.5/patches-1.6.5.mpp",
+  "created_at": "2026-12-23T15:32:00",
+  "description": "### Z-Board v1.6.6\n\n* **Fix Custom Font Apply**: Calls `ZBoardPrefs.notifyChanged()` after importing/downloading/applying a font or emoji pack so the live keyboard refreshes immediately with the new typeface, and adds `resolveActiveEmojiTypeface(...)` for emoji pack caching.\n* **+10% Neighbor Key Glow**: Increased dark/light neighbor glow fill & rim alpha (`86/237` dark, `79/209` light).",
+  "download_url": "https://github.com/ZarakiTweaks/zboard-gboard-patches/releases/download/v1.6.6/patches-1.6.6.mpp",
   "signature_download_url": "",
-  "version": "1.6.5"
+  "version": "1.6.6"
 }
