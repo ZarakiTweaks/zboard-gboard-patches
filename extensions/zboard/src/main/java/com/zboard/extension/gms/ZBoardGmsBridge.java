@@ -22,6 +22,7 @@ public final class ZBoardGmsBridge {
         PATCH_DISABLED,
         GMS_NOT_INSTALLED,
         NEEDS_SIGN_IN,
+        INSTALLED_UNVERIFIED,
         CONNECTED
     }
 
@@ -57,18 +58,21 @@ public final class ZBoardGmsBridge {
         try {
             AccountManager am = AccountManager.get(context);
             if (am != null) {
-                Account[] accounts = am.getAccountsByType(GOOGLE_ACCOUNT_TYPE);
-                if (accounts != null && accounts.length > 0) {
-                    return Status.CONNECTED;
+                String[] types = {gmsPkg, GOOGLE_ACCOUNT_TYPE, "app.revanced.android.gms", "app.morphe.android.gms"};
+                for (String type : types) {
+                    if (type == null || type.isEmpty()) continue;
+                    Account[] accounts = am.getAccountsByType(type);
+                    if (accounts != null && accounts.length > 0) {
+                        return Status.CONNECTED;
+                    }
                 }
             }
-        } catch (SecurityException ignored) {
-            // GET_ACCOUNTS not granted; fall back to checking if GmsCore is reachable.
-            return Status.NEEDS_SIGN_IN;
         } catch (Throwable ignored) {
-            return Status.NEEDS_SIGN_IN;
+            return Status.INSTALLED_UNVERIFIED;
         }
-        return Status.NEEDS_SIGN_IN;
+        // On Android 8+ non-root devices, AccountManager hides other apps' accounts unless
+        // signature-matched or explicitly granted. Since GmsCore is installed, avoid false sign-in nags.
+        return Status.INSTALLED_UNVERIFIED;
     }
 
     public static Intent buildOpenGmsIntent(Context context) {

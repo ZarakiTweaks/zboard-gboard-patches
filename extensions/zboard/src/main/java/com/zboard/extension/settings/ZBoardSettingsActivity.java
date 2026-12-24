@@ -86,7 +86,8 @@ public final class ZBoardSettingsActivity extends Activity {
         try {
             ZBoardGmsBridge.Status status = ZBoardGmsBridge.getStatus(this);
             if (status == ZBoardGmsBridge.Status.PATCH_DISABLED
-                    || status == ZBoardGmsBridge.Status.CONNECTED) {
+                    || status == ZBoardGmsBridge.Status.CONNECTED
+                    || status == ZBoardGmsBridge.Status.INSTALLED_UNVERIFIED) {
                 return;
             }
             String gmsPkg = ZBoardGmsBridge.getGmsCorePackage(this);
