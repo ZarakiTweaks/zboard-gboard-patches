@@ -390,15 +390,33 @@ public final class CouiGlassKeyDrawable extends Drawable {
                 }
             }
 
-            // Signature Z-Board / XiaoBu 7-bar audio waveform icon centered on spacebar
+            // Signature Gemini 4-point sparkle logo centered on spacebar
             if (role == ROLE_SPACE && showSpacebarWaveform && w > 40 && h > 20) {
-                drawSpacebarWaveform(canvas, w, h);
+                drawSpacebarGeminiLogo(canvas, w, h);
             }
         } catch (Throwable ignored) {
             // Never escape View draw traversal
         } finally {
             canvas.restoreToCount(saved);
         }
+    }
+
+    private void drawSpacebarGeminiLogo(Canvas canvas, int w, int h) {
+        float cx = w * 0.5f;
+        float cy = h * 0.5f;
+        float outer = Math.min(h * 0.28f, 9.5f * density);
+        float inner = outer * 0.26f;
+
+        Path sparkle = new Path();
+        sparkle.moveTo(cx, cy - outer);
+        sparkle.quadTo(cx + inner * 0.15f, cy - inner * 0.15f, cx + outer, cy);
+        sparkle.quadTo(cx + inner * 0.15f, cy + inner * 0.15f, cx, cy + outer);
+        sparkle.quadTo(cx - inner * 0.15f, cy + inner * 0.15f, cx - outer, cy);
+        sparkle.quadTo(cx - inner * 0.15f, cy - inner * 0.15f, cx, cy - outer);
+        sparkle.close();
+
+        waveformPaint.setColor(dark ? 0xE6FFFFFF : 0xCC000000);
+        canvas.drawPath(sparkle, waveformPaint);
     }
 
     private void drawSpacebarWaveform(Canvas canvas, int w, int h) {

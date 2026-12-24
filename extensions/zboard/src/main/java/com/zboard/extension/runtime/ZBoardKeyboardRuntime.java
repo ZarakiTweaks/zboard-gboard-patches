@@ -1114,6 +1114,18 @@ public final class ZBoardKeyboardRuntime {
                             keyRadiusPx, keyLine, keyGlow, cfg.spacebarWaveformEnabled, palette, density, state);
                     styleKeyContent(v, true, forceTextColors, lettersUppercase, cfg, keyTypeface,
                             palette.secondaryText, palette.secondaryText, density, state);
+                    if (com.zboard.extension.gms.ZBoardGmsBridge.isPatchEnabled(v.getContext())) {
+                        v.setLongClickable(true);
+                        v.setOnLongClickListener(space -> {
+                            space.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+                            boolean launched = com.zboard.extension.gms.ZBoardGmsBridge.launchGemini(space.getContext());
+                            if (!launched) {
+                                android.widget.Toast.makeText(space.getContext(),
+                                        "Gemini app not found", android.widget.Toast.LENGTH_SHORT).show();
+                            }
+                            return true;
+                        });
+                    }
                     break;
 
                 case KIND_CIRCLE_PILL: {

@@ -92,6 +92,36 @@ public final class ZBoardGmsBridge {
         return fallback;
     }
 
+    public static boolean launchGemini(Context context) {
+        if (context == null) return false;
+        String[] candidatePackages = {
+                "com.google.android.apps.bard",
+                "com.google.android.googlequicksearchbox"
+        };
+        for (String pkg : candidatePackages) {
+            try {
+                Intent launch = context.getPackageManager().getLaunchIntentForPackage(pkg);
+                if (launch != null) {
+                    launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    context.startActivity(launch);
+                    return true;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        String[] actions = {Intent.ACTION_ASSIST, Intent.ACTION_VOICE_COMMAND};
+        for (String action : actions) {
+            try {
+                Intent intent = new Intent(action);
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                context.startActivity(intent);
+                return true;
+            } catch (Throwable ignored) {
+            }
+        }
+        return false;
+    }
+
     private static boolean isPackageInstalled(Context context, String pkg) {
         try {
             context.getPackageManager().getPackageInfo(pkg, 0);
