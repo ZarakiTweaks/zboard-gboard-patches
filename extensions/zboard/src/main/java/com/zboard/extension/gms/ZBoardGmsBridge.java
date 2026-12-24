@@ -94,6 +94,26 @@ public final class ZBoardGmsBridge {
 
     public static boolean launchGemini(Context context) {
         if (context == null) return false;
+        
+        // 1. Try explicit Gemini app entry point (com.google.android.apps.bard)
+        try {
+            Intent intent = new Intent(Intent.ACTION_MAIN);
+            intent.setClassName("com.google.android.apps.bard", "com.google.android.apps.bard.MainActivity");
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(intent);
+            return true;
+        } catch (Throwable ignored) {}
+
+        // 2. Try Gemini via Google Search Box (com.google.android.googlequicksearchbox)
+        try {
+            Intent intent = new Intent(Intent.ACTION_MAIN);
+            intent.setClassName("com.google.android.googlequicksearchbox", "com.google.android.apps.search.gemini.GeminiActivity");
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(intent);
+            return true;
+        } catch (Throwable ignored) {}
+
+        // 3. Try standard launch intents
         String[] candidatePackages = {
                 "com.google.android.apps.bard",
                 "com.google.android.googlequicksearchbox"
@@ -109,6 +129,8 @@ public final class ZBoardGmsBridge {
             } catch (Throwable ignored) {
             }
         }
+
+        // 4. Fallback to system assist / voice command
         String[] actions = {Intent.ACTION_ASSIST, Intent.ACTION_VOICE_COMMAND};
         for (String action : actions) {
             try {
