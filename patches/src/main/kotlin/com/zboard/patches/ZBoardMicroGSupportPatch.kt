@@ -8,7 +8,7 @@ import org.w3c.dom.Element
 import org.w3c.dom.Node
 
 private const val ANDROID_NS = "http://schemas.android.com/apk/res/android"
-private const val DEFAULT_GMS_CORE_PACKAGE = "app.morphe.android.gms"
+private const val DEFAULT_GMS_CORE_PACKAGE = "app.revanced.android.gms"
 private const val ORIGINAL_GMS_PACKAGE = "com.google.android.gms"
 private const val ORIGINAL_GSF_PACKAGE = "com.google.android.gsf"
 private val PACKAGE_NAME_REGEX = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$")
@@ -32,7 +32,7 @@ val zBoardMicroGSupportPatch = patch(
         key = "gms_core_package_name",
         default = DEFAULT_GMS_CORE_PACKAGE,
         title = "GmsCore / microG RE package name",
-        description = "Target GmsCore package name (default: app.morphe.android.gms). Use app.revanced.android.gms for ReVanced microG RE.",
+        description = "Target GmsCore package name (default: app.revanced.android.gms for ReVanced microG RE). Use app.morphe.android.gms for Morphe GmsCore.",
     )
 
     execute {
