@@ -94,53 +94,76 @@ public final class ZBoardGmsBridge {
 
     public static boolean launchGemini(Context context) {
         if (context == null) return false;
-        
-        // 1. Try explicit Gemini app entry point (com.google.android.apps.bard)
-        try {
-            Intent intent = new Intent(Intent.ACTION_MAIN);
-            intent.setClassName("com.google.android.apps.bard", "com.google.android.apps.bard.MainActivity");
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            context.startActivity(intent);
-            return true;
-        } catch (Throwable ignored) {}
 
-        // 2. Try Gemini via Google Search Box (com.google.android.googlequicksearchbox)
-        try {
-            Intent intent = new Intent(Intent.ACTION_MAIN);
-            intent.setClassName("com.google.android.googlequicksearchbox", "com.google.android.apps.search.gemini.GeminiActivity");
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            context.startActivity(intent);
-            return true;
-        } catch (Throwable ignored) {}
+        String gmsPkg = getGmsCorePackage(context);
+        if (gmsPkg.isEmpty()) {
+            gmsPkg = "app.revanced.android.gms";
+        }
 
-        // 3. Try standard launch intents
-        String[] candidatePackages = {
-                "com.google.android.apps.bard",
-                "com.google.android.googlequicksearchbox"
+        // 1. Try targeting GmsCore / microG RE specific Assistant / Gemini entry points & activities
+        String[] microgActivities = {
+                "org.microg.gms.ui.SettingsActivity",
+                "org.microg.gms.ui.PlacePickerActivity",
+                "com.google.android.gms.assistant.AssistActivity",
+                "com.google.android.gms.assistant.VoiceInteractionActivity"
         };
-        for (String pkg : candidatePackages) {
+        for (String act : microgActivities) {
             try {
-                Intent launch = context.getPackageManager().getLaunchIntentForPackage(pkg);
+                Intent intent = new Intent();
+                intent.setClassName(gmsPkg, act);
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                context.startActivity(intent);
+                return true;
+            } catch (Throwable ignored) {}
+        }
+
+        // 2. Try explicit Intent actions routed directly to GmsCore / microG RE package
+        String[] actions = {
+                Intent.ACTION_ASSIST,
+                Intent.ACTION_VOICE_COMMAND,
+                "android.intent.action.GLOBAL_BUTTON"
+        };
+        for (String action : actions) {
+            try {
+                Intent intent = new Intent(action);
+                intent.setPackage(gmsPkg);
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                context.startActivity(intent);
+                return true;
+            } catch (Throwable ignored) {}
+        }
+
+        // 3. Fall back to launching target GmsCore package main entry point
+        try {
+            Intent launch = context.getPackageManager().getLaunchIntentForPackage(gmsPkg);
+            if (launch != null) {
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                context.startActivity(launch);
+                return true;
+            }
+        } catch (Throwable ignored) {}
+
+        // 4. Fall back to alternative microG RE / Morphe package names (app.morphe.android.gms, org.microg.gms.pro)
+        String[] altPackages = {"app.revanced.android.gms", "app.morphe.android.gms", "org.microg.gms.pro", "com.morphe.gms"};
+        for (String altPkg : altPackages) {
+            try {
+                Intent launch = context.getPackageManager().getLaunchIntentForPackage(altPkg);
                 if (launch != null) {
                     launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                     context.startActivity(launch);
                     return true;
                 }
-            } catch (Throwable ignored) {
-            }
+            } catch (Throwable ignored) {}
         }
 
-        // 4. Fallback to system assist / voice command
-        String[] actions = {Intent.ACTION_ASSIST, Intent.ACTION_VOICE_COMMAND};
-        for (String action : actions) {
-            try {
-                Intent intent = new Intent(action);
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                context.startActivity(intent);
-                return true;
-            } catch (Throwable ignored) {
-            }
-        }
+        // 5. General system assist fallback
+        try {
+            Intent intent = new Intent(Intent.ACTION_ASSIST);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(intent);
+            return true;
+        } catch (Throwable ignored) {}
+
         return false;
     }
 
