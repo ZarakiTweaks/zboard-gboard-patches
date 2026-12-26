@@ -102,7 +102,6 @@ public final class ZBoardKeyboardRuntime {
                 if (hdr instanceof ViewGroup vg) {
                     ZBoardCalculatorStripController.hideIfPresent(vg);
                 }
-                teardownSession(state.observedInputView, state);
             }
         } catch (Throwable ignored) {
         }
@@ -439,8 +438,11 @@ public final class ZBoardKeyboardRuntime {
             if (!ZBoardPrefs.isUserUnlocked(context)) return;
             android.content.SharedPreferences gboardPrefs = context.getSharedPreferences(
                     context.getPackageName() + "_preferences", Context.MODE_PRIVATE);
-            if (!gboardPrefs.getBoolean("enable_fast_access_bar", false)) {
-                gboardPrefs.edit().putBoolean("enable_fast_access_bar", true).apply();
+            if (!gboardPrefs.getBoolean("zboard_fast_access_init", false)) {
+                gboardPrefs.edit()
+                        .putBoolean("zboard_fast_access_init", true)
+                        .putBoolean("enable_fast_access_bar", true)
+                        .apply();
             }
         } catch (Throwable ignored) {
         }
@@ -468,6 +470,7 @@ public final class ZBoardKeyboardRuntime {
                 state.hiding = false;
                 state.structureDirty = true;
                 state.appliedConfigVersion = -1; // refresh Monet / theme on every keyboard open
+                ZBoardBlurController.resetBlurFailures();
                 installObservers(inputView, state);
                 applyIfReady(inputView, state);
             } else {
@@ -658,6 +661,7 @@ public final class ZBoardKeyboardRuntime {
                 && cachedRoot.getVisibility() == View.VISIBLE
                 && state.appliedConfigVersion == cfg.version
                 && state.appliedDark == palette.dark
+                && state.appliedTier == palette.tier
                 && state.appliedAccent == palette.enterAccent
                 && state.appliedEnterMode == cfg.enterAccentMode
                 && state.appliedSidePaddingDp == cfg.sidePaddingDp
@@ -693,6 +697,7 @@ public final class ZBoardKeyboardRuntime {
         state.keyboardRoot = new WeakReference<>(root);
         state.appliedConfigVersion = cfg.version;
         state.appliedDark = palette.dark;
+        state.appliedTier = palette.tier;
         state.appliedAccent = palette.enterAccent;
         state.appliedEnterMode = cfg.enterAccentMode;
         state.appliedSidePaddingDp = cfg.sidePaddingDp;
@@ -2838,6 +2843,7 @@ public final class ZBoardKeyboardRuntime {
 
         int appliedConfigVersion = -1;
         boolean appliedDark;
+        int appliedTier = -1;
         int appliedAccent;
         int appliedEnterMode = -1;
         int appliedSidePaddingDp = -1;
