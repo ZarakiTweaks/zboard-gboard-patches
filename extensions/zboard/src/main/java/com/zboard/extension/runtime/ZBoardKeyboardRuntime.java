@@ -81,6 +81,9 @@ public final class ZBoardKeyboardRuntime {
     public static void onServiceStartInputView(InputMethodService service, EditorInfo info) {
         sActiveServiceRef = service != null ? new WeakReference<>(service) : null;
         sActiveEditorInfo = info;
+        if (service != null) {
+            ensureEmojiFastAccessEnabled(service);
+        }
         refreshInlineCalculator();
     }
 
@@ -433,8 +436,8 @@ public final class ZBoardKeyboardRuntime {
 
     private static void ensureEmojiFastAccessEnabled(Context context) {
         if (sFastAccessChecked || context == null) return;
-        sFastAccessChecked = true;
         try {
+            // Retry on a later callback if the user has not unlocked the device yet.
             if (!ZBoardPrefs.isUserUnlocked(context)) return;
             android.content.SharedPreferences gboardPrefs = context.getSharedPreferences(
                     context.getPackageName() + "_preferences", Context.MODE_PRIVATE);
@@ -444,7 +447,10 @@ public final class ZBoardKeyboardRuntime {
                         .putBoolean("enable_fast_access_bar", true)
                         .apply();
             }
+            // Preserve subsequent changes made by the user.
+            sFastAccessChecked = true;
         } catch (Throwable ignored) {
+            // Leave the check pending so a later callback can retry.
         }
     }
 
