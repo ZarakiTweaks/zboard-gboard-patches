@@ -60,7 +60,7 @@ public final class ZBoardSettingsActivity extends Activity {
     };
 
     private static final int REQ_IMPORT_WALLPAPER = 4103;
-    private static final String APP_VERSION = "3.0.0";
+    private static final String APP_VERSION = "3.0.1";
     private static final String GITHUB_LATEST_API = "https://api.github.com/repos/ZarakiTweaks/zboard-gboard-patches/releases/latest";
     private static final String GITHUB_RELEASES_URL = "https://github.com/ZarakiTweaks/zboard-gboard-patches/releases";
     private ImageView wallpaperPreviewImg;

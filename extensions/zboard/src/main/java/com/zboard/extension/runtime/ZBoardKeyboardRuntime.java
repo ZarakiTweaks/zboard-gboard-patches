@@ -108,14 +108,13 @@ public final class ZBoardKeyboardRuntime {
                 ensureEmojiFastAccessEnabled(service);
             }
             // Re-bind the active skin/blur session when Gboard recycles or re-inflates views
-            // across onStartInputView without firing a fresh onWindowVisibilityChanged(VISIBLE).
+            // without unnecessarily clearing shader caches on every text-field focus.
             SessionState state = activeSessionRef != null ? activeSessionRef.get() : null;
             if (state != null && state.observedInputView != null
                     && state.observedInputView.isAttachedToWindow()) {
                 cancelPendingCleanup(state);
                 state.hiding = false;
                 state.structureDirty = true;
-                state.appliedConfigVersion = -1;
                 installObservers(state.observedInputView, state);
                 applyIfReady(state.observedInputView, state);
             }
@@ -606,9 +605,17 @@ public final class ZBoardKeyboardRuntime {
             };
             ViewTreeObserver.OnGlobalLayoutListener globalLayout = () -> {
                 if (!state.hiding && inputView.isAttachedToWindow() && inputView.getVisibility() == View.VISIBLE) {
-                    // Always mark dirty on global layout passes (including ?123/symbols swaps that
-                    // keep the exact same keyboard width & height) so newly visible keys get skinned.
-                    state.structureDirty = true;
+                    long now = android.os.SystemClock.uptimeMillis();
+                    View curRoot = state.keyboardRoot != null ? state.keyboardRoot.get() : null;
+                    boolean rootOrDimChanged = curRoot == null || !curRoot.isAttachedToWindow()
+                            || curRoot.getWidth() != state.appliedRootW
+                            || curRoot.getHeight() != state.appliedRootH;
+                    // Throttle same-size global layout dirty marks to avoid 60-120fps tree walks while typing,
+                    // while still catching ?123/symbols swaps promptly.
+                    if (rootOrDimChanged || (now - state.lastGlobalLayoutDirtyMs) >= 180L) {
+                        state.lastGlobalLayoutDirtyMs = now;
+                        state.structureDirty = true;
+                    }
                 }
             };
             vto.addOnPreDrawListener(preDraw);
@@ -738,7 +745,8 @@ public final class ZBoardKeyboardRuntime {
         boolean isDocked = DOCKED_ROOT_TAG.equals(root.getTag());
         float density = context.getResources().getDisplayMetrics().density;
 
-        if (state.appliedDark != palette.dark || state.appliedConfigVersion != cfg.version) {
+        if (state.appliedDark != palette.dark
+                || (state.appliedConfigVersion >= 0 && state.appliedConfigVersion != cfg.version)) {
             CouiContourShaderEngine.clearCache();
         }
 
@@ -2912,5 +2920,6 @@ public final class ZBoardKeyboardRuntime {
         int appliedFontScalePct = -1;
         int appliedRootW = -1;
         int appliedRootH = -1;
+        long lastGlobalLayoutDirtyMs = 0L;
     }
 }

@@ -311,8 +311,6 @@ public final class ZBoardBlurController {
             } else if (dimsChanged) {
                 wallpaperCompositeBg.setBounds(0, 0, root.getWidth(), root.getHeight());
                 wallpaperCompositeBg.invalidateSelf();
-            } else {
-                wallpaperCompositeBg.invalidateSelf();
             }
             applyRoundedClipOutline(root, topRadius, bottomRadius);
             return;
@@ -337,9 +335,10 @@ public final class ZBoardBlurController {
                         root.post(this::restoreRootBackgroundIfOwned);
                     });
                 }
-                if (appliedBlurRadius != blurRadiusPx
+                boolean blurConfigChanged = appliedBlurRadius != blurRadiusPx
                         || Math.abs(appliedTopRadius - topRadius) >= 0.25f
-                        || Math.abs(appliedBottomRadius - bottomRadius) >= 0.25f) {
+                        || Math.abs(appliedBottomRadius - bottomRadius) >= 0.25f;
+                if (blurConfigChanged) {
                     configureBlurDrawable(rawBlurDrawable, blurRadiusPx,
                             topRadius, topRadius, bottomRadius, bottomRadius);
                     compositeBackground.setCornerRadii(topRadius, topRadius, bottomRadius, bottomRadius);
@@ -350,9 +349,8 @@ public final class ZBoardBlurController {
                 if (root.getBackground() != compositeBackground) {
                     root.setBackground(compositeBackground);
                     scheduleFirstBlurCommit(root);
-                } else {
+                } else if (blurConfigChanged || dimsChanged) {
                     compositeBackground.invalidateSelf();
-                    root.invalidate();
                 }
             } else {
                 // Blur drawable unavailable on this device: apply frosted solid tint cleanly
