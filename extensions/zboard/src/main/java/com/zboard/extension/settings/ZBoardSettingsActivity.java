@@ -60,7 +60,7 @@ public final class ZBoardSettingsActivity extends Activity {
     };
 
     private static final int REQ_IMPORT_WALLPAPER = 4103;
-    private static final String APP_VERSION = "2.3.1";
+    private static final String APP_VERSION = "3.0.0";
     private static final String GITHUB_LATEST_API = "https://api.github.com/repos/ZarakiTweaks/zboard-gboard-patches/releases/latest";
     private static final String GITHUB_RELEASES_URL = "https://github.com/ZarakiTweaks/zboard-gboard-patches/releases";
     private ImageView wallpaperPreviewImg;
@@ -201,6 +201,7 @@ public final class ZBoardSettingsActivity extends Activity {
         resetBtn.setBackground(resetGlass);
         resetBtn.setOnClickListener(v -> {
             ZBoardPrefs.resetDefaults(this);
+            ZBoardKeyboardRuntime.forceRefreshActiveSession();
             Toast.makeText(this, "Z-Board Tweaks reset to defaults", Toast.LENGTH_SHORT).show();
             rebuildUi();
         });
@@ -785,9 +786,12 @@ public final class ZBoardSettingsActivity extends Activity {
                     sp.edit()
                             .putInt(ZBoardPrefs.KEY_ENTER_CUSTOM_COLOR, color)
                             .putInt(ZBoardPrefs.KEY_ENTER_ACCENT_MODE, ZBoardPrefs.ACCENT_CUSTOM)
-                            .apply();
+                            .commit();
                     ZBoardPrefs.notifyChanged();
+                    ZBoardKeyboardRuntime.forceRefreshActiveSession();
                     rebuildUi();
+                } else {
+                    Toast.makeText(this, "Unlock device to save settings", Toast.LENGTH_SHORT).show();
                 }
             });
             LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(34), dp(34));
@@ -801,9 +805,13 @@ public final class ZBoardSettingsActivity extends Activity {
 
     private void saveBool(String key, boolean value, boolean rebuild) {
         SharedPreferences sp = ZBoardPrefs.prefs(this);
-        if (sp == null) return;
-        sp.edit().putBoolean(key, value).apply();
+        if (sp == null) {
+            Toast.makeText(this, "Unlock device to save settings", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        sp.edit().putBoolean(key, value).commit();
         ZBoardPrefs.notifyChanged();
+        ZBoardKeyboardRuntime.forceRefreshActiveSession();
         if (rebuild) {
             rebuildUi();
         }
@@ -811,9 +819,13 @@ public final class ZBoardSettingsActivity extends Activity {
 
     private void saveInt(String key, int value, boolean rebuild) {
         SharedPreferences sp = ZBoardPrefs.prefs(this);
-        if (sp == null) return;
+        if (sp == null) {
+            Toast.makeText(this, "Unlock device to save settings", Toast.LENGTH_SHORT).show();
+            return;
+        }
         sp.edit().putInt(key, value).apply();
         ZBoardPrefs.notifyChanged();
+        ZBoardKeyboardRuntime.forceRefreshActiveSession();
         if (rebuild) {
             rebuildUi();
         }

@@ -78,13 +78,50 @@ public final class ZBoardKeyboardRuntime {
     private static WeakReference<InputMethodService> sActiveServiceRef;
     private static EditorInfo sActiveEditorInfo;
 
-    public static void onServiceStartInputView(InputMethodService service, EditorInfo info) {
-        sActiveServiceRef = service != null ? new WeakReference<>(service) : null;
-        sActiveEditorInfo = info;
-        if (service != null) {
-            ensureEmojiFastAccessEnabled(service);
+    public static void forceRefreshActiveSession() {
+        try {
+            SessionState state = activeSessionRef != null ? activeSessionRef.get() : null;
+            if (state == null) return;
+            state.appliedConfigVersion = -1;
+            state.structureDirty = true;
+            View iv = state.observedInputView;
+            if (iv != null && iv.isAttachedToWindow()) {
+                iv.post(() -> {
+                    try {
+                        if (!state.hiding && iv.isAttachedToWindow()) {
+                            applyIfReady(iv, state);
+                            iv.invalidate();
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                });
+            }
+        } catch (Throwable ignored) {
         }
-        refreshInlineCalculator();
+    }
+
+    public static void onServiceStartInputView(InputMethodService service, EditorInfo info) {
+        try {
+            sActiveServiceRef = service != null ? new WeakReference<>(service) : null;
+            sActiveEditorInfo = info;
+            if (service != null) {
+                ensureEmojiFastAccessEnabled(service);
+            }
+            // Re-bind the active skin/blur session when Gboard recycles or re-inflates views
+            // across onStartInputView without firing a fresh onWindowVisibilityChanged(VISIBLE).
+            SessionState state = activeSessionRef != null ? activeSessionRef.get() : null;
+            if (state != null && state.observedInputView != null
+                    && state.observedInputView.isAttachedToWindow()) {
+                cancelPendingCleanup(state);
+                state.hiding = false;
+                state.structureDirty = true;
+                state.appliedConfigVersion = -1;
+                installObservers(state.observedInputView, state);
+                applyIfReady(state.observedInputView, state);
+            }
+            refreshInlineCalculator();
+        } catch (Throwable ignored) {
+        }
     }
 
     public static void onServiceUpdateSelection(InputMethodService service) {
@@ -569,6 +606,8 @@ public final class ZBoardKeyboardRuntime {
             };
             ViewTreeObserver.OnGlobalLayoutListener globalLayout = () -> {
                 if (!state.hiding && inputView.isAttachedToWindow() && inputView.getVisibility() == View.VISIBLE) {
+                    // Always mark dirty on global layout passes (including ?123/symbols swaps that
+                    // keep the exact same keyboard width & height) so newly visible keys get skinned.
                     state.structureDirty = true;
                 }
             };
@@ -684,6 +723,17 @@ public final class ZBoardKeyboardRuntime {
         View root = findKeyboardRoot(inputView);
         if (root == null || root.getWidth() <= 0 || root.getHeight() <= 0) {
             return;
+        }
+        // Reset in-flight spring animations when swapping between QWERTY and ?123/symbols layouts
+        // so scale/translation transforms never conflict with the incoming layout pass.
+        if (cachedRoot != root
+                || (state.appliedRootW > 0 && state.appliedRootW != root.getWidth())
+                || (state.appliedRootH > 0 && state.appliedRootH != root.getHeight())) {
+            DampedSpringEngine.get().resetAll();
+        }
+        // Keep the root skin/blur host at base Z-order so header & emoji strip always render above it.
+        if (root.getTranslationZ() != 0f) {
+            root.setTranslationZ(0f);
         }
         boolean isDocked = DOCKED_ROOT_TAG.equals(root.getTag());
         float density = context.getResources().getDisplayMetrics().density;
