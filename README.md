@@ -6,9 +6,12 @@
 
 **Z-Board** is a customized, frosted-glass keyboard built on Gboard (`com.zboard.gboard`) with a **hybrid Java + Rust native core** (`libzboard_core.so`, `arm64-v8a`), targeting **Android 12–16** with **16 KB ELF page alignment**.
 
-## Highlights in v3.2.1
+## Highlights in v3.2.2
 
-- **Native Rust Core (`libzboard_core.so` v3.2.1)**: Pure-Rust, zero-dependency JNI library (`opt-level = 3`, LTO, stripped, `aarch64-linux-android31`, 16 KB aligned) powering **StackBlur** wallpaper processing, analytical **damped spring math**, the **0.5s fade-blur window-switch animation curve**, **AI squircle color/contrast calculation**, and **ARGB blending**, using zero-copy `SetIntArrayRegion` with automatic pure-Java fallback.
+- **Waveform Alignment & Clipping**: `36dp–40dp` pill height, `12dp` margins, `6dp` vertical padding, `2.5dp` rounded bars with `2.5dp` gap, symmetric peak centering, and clean rounded corner clipping.
+- **Battery Drain Fixes**: Throttled voice waveform updates to `~30fps`, stops immediately on pause/dismiss/hide/`ACTION_SCREEN_OFF`, detaches `OnPreDrawListener` immediately in `onServiceFinishInputView()`, and throttles idle `globalLayout` refreshes.
+- **Live Blur Auto-Recovery**: Fixes blur permanently locking opaque after transient failures by resetting failure count on open/resume, adding a 2s auto-recovery cooldown and one-shot retry, validating `windowToken` changes, and re-asserting drawable visibility.
+- **Native Rust Core (`libzboard_core.so`, 16 KB aligned)**: Powers **StackBlur** wallpaper processing, analytical **damped spring math**, the **0.5s fade-blur window-switch transition**, **AI squircle color/contrast**, and **ARGB blending**, using zero-copy `SetIntArrayRegion` with pure-Java fallback.
 - **0.5s Smooth Fade-Blur Window Transitions**: C²-continuous quintic fade, subtle frosted blur bloom, and micro-scale settle when switching keyboard windows (`ABC` ↔ `?123` ↔ Symbols ↔ Emoji ↔ Toolbox ↔ Writing Tools), skipped automatically in Power Saver / reduced motion.
 - **AI Writer (Writing Tools & Proofread)**: Integrated Writing Tools panel styled with uniform rounded frosted-glass squircles. Selected/active options render with a vibrant **blue background** and crisp **pure white (`#FFFFFF`) icon & text**, plus Monet-synced primary **`Use this`** CTA button.
 - **Z Rambler Voice Waveform**: Real-time voice-synced aurora waveform overlay over the suggestion strip with dBFS audio curve and callback-scoped start/stop handling.

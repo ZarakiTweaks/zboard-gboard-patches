@@ -166,6 +166,8 @@ public final class ZBoardKeyboardRuntime {
             if (service != null) {
                 ensureEmojiFastAccessEnabled(service);
             }
+            // Reset transient blur failures on every fresh keyboard open/resume so blur never locks opaque.
+            ZBoardBlurController.resetBlurFailures();
             // Re-bind the active skin/blur session when Gboard recycles or re-inflates views
             // without unnecessarily clearing shader caches on every text-field focus.
             SessionState state = activeSessionRef != null ? activeSessionRef.get() : null;
@@ -197,7 +199,9 @@ public final class ZBoardKeyboardRuntime {
         try {
             SessionState state = activeSessionRef != null ? activeSessionRef.get() : null;
             if (state != null) {
+                state.hiding = true;
                 state.blurController.clearWindowSwitchTransition();
+                detachPreDraw(state);
                 View hdr = state.mainHeaderArea != null ? state.mainHeaderArea.get() : null;
                 if (hdr instanceof ViewGroup vg) {
                     ZBoardCalculatorStripController.hideIfPresent(vg);
@@ -450,6 +454,7 @@ public final class ZBoardKeyboardRuntime {
     public static void onInputViewAttached(View inputView) {
         try {
             if (inputView == null) return;
+            ZBoardBlurController.resetBlurFailures();
             ensureEmojiFastAccessEnabled(inputView.getContext());
             SessionState state = getOrCreateSession(inputView);
             activeSessionRef = new WeakReference<>(state);
@@ -684,7 +689,7 @@ public final class ZBoardKeyboardRuntime {
                         }
                     } else {
                         long now = android.os.SystemClock.uptimeMillis();
-                        if ((now - state.lastGlobalLayoutDirtyMs) >= 180L) {
+                        if ((now - state.lastGlobalLayoutDirtyMs) >= 320L) {
                             state.lastGlobalLayoutDirtyMs = now;
                             state.structureDirty = true;
                         }

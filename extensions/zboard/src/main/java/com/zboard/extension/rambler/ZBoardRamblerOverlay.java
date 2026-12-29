@@ -1,9 +1,13 @@
 package com.zboard.extension.rambler;
 
+import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
+import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
@@ -18,6 +22,7 @@ import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -46,8 +51,11 @@ public final class ZBoardRamblerOverlay {
     private static final String TAG = "ZRambler";
     private static final int HIDE_MARKER_KEY = 0x7A627201;
     private static final long SPEECH_STALE_MS = 280L;
+    private static final long WAVE_FRAME_INTERVAL_MS = 33L; // ~30fps cap for battery efficiency
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private static BroadcastReceiver sScreenOffReceiver;
+    private static WeakReference<Context> sReceiverCtxRef;
 
     private static WeakReference<ViewGroup> sActiveStripRef;
     private static WeakReference<ViewGroup> sActiveHostRef;
@@ -371,10 +379,31 @@ public final class ZBoardRamblerOverlay {
                 host.addView(overlay);
             }
 
+            // Pill container height: strictly 36dp..40dp with 10dp horizontal inset inside the strip
             int insetH = Math.round(10f * d);
             int targetW = Math.max(1, strip.getWidth() - insetH * 2);
-            int targetH = Math.max(Math.round(38f * d), strip.getHeight() - Math.round(4f * d));
+            int minPillH = Math.round(36f * d);
+            int maxPillH = Math.round(40f * d);
+            int targetH = Math.max(minPillH, Math.min(maxPillH, strip.getHeight() - Math.round(4f * d)));
+            int insetTop = Math.max(0, (strip.getHeight() - targetH) / 2);
             applyTheme(overlay, beacon, status, closeBtn, wave, palette, targetH, d);
+
+            // Clip the entire capsule cleanly to its rounded corners so glow never bleeds outside
+            overlay.setOutlineProvider(new ViewOutlineProvider() {
+                @Override
+                public void getOutline(View view, Outline outline) {
+                    int w = view.getWidth();
+                    int h = view.getHeight();
+                    if (w > 0 && h > 0) {
+                        outline.setRoundRect(0, 0, w, h, h * 0.5f);
+                    } else {
+                        outline.setEmpty();
+                    }
+                }
+            });
+            overlay.setClipToOutline(true);
+            overlay.setClipChildren(true);
+            overlay.setClipToPadding(true);
 
             ViewGroup.LayoutParams lp = overlay.getLayoutParams();
             if (lp == null) {
@@ -400,12 +429,13 @@ public final class ZBoardRamblerOverlay {
             sShowing = true;
             sPaused = false;
             sLastSpeakingState = false;
+            registerScreenOffReceiver(context);
 
             boolean alreadyVisible = overlay.getVisibility() == View.VISIBLE && overlay.getAlpha() > 0.85f;
             overlay.animate().cancel();
             overlay.setVisibility(View.VISIBLE);
             overlay.bringToFront();
-            positionOverStrip(overlay, strip, host, insetH, Math.round(2f * d));
+            positionOverStrip(overlay, strip, host, insetH, insetTop);
             if (!alreadyVisible) {
                 overlay.setAlpha(0f);
                 overlay.setScaleX(0.96f);
@@ -433,7 +463,7 @@ public final class ZBoardRamblerOverlay {
                 sPendingRehideRunnable = null;
                 if (isShowing()) {
                     hideStripContents(strip, overlay);
-                    positionOverStrip(overlay, strip, host, insetH, Math.round(2f * d));
+                    positionOverStrip(overlay, strip, host, insetH, insetTop);
                 }
             };
             MAIN.postDelayed(sPendingRehideRunnable, 100L);
@@ -450,6 +480,7 @@ public final class ZBoardRamblerOverlay {
         sLastSpeakingState = false;
         sSpeechNorm = 0f;
         sSpeechLevelMs = 0L;
+        unregisterScreenOffReceiver();
         if (sPendingRehideRunnable != null) {
             MAIN.removeCallbacks(sPendingRehideRunnable);
             sPendingRehideRunnable = null;
@@ -473,6 +504,40 @@ public final class ZBoardRamblerOverlay {
         sActiveStripRef = null;
         sActiveHostRef = null;
         sActiveCallbackRef = null;
+    }
+
+    private static void registerScreenOffReceiver(Context context) {
+        if (sScreenOffReceiver != null || context == null) return;
+        try {
+            Context appCtx = context.getApplicationContext();
+            if (appCtx == null) appCtx = context;
+            BroadcastReceiver rx = new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context c, Intent intent) {
+                    if (Intent.ACTION_SCREEN_OFF.equals(intent != null ? intent.getAction() : null)) {
+                        hide();
+                    }
+                }
+            };
+            appCtx.registerReceiver(rx, new IntentFilter(Intent.ACTION_SCREEN_OFF));
+            sScreenOffReceiver = rx;
+            sReceiverCtxRef = new WeakReference<>(appCtx);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void unregisterScreenOffReceiver() {
+        BroadcastReceiver rx = sScreenOffReceiver;
+        if (rx == null) return;
+        sScreenOffReceiver = null;
+        Context ctx = sReceiverCtxRef != null ? sReceiverCtxRef.get() : null;
+        sReceiverCtxRef = null;
+        if (ctx != null) {
+            try {
+                ctx.unregisterReceiver(rx);
+            } catch (Throwable ignored) {
+            }
+        }
     }
 
     /** Re-hides suggestion bar items if Gboard pushes new chips while Z Rambler is still open. */
@@ -569,7 +634,7 @@ public final class ZBoardRamblerOverlay {
         bar.addView(beacon, bLp);
         sBeaconRef = new WeakReference<>(beacon);
 
-        // Subtle status label (Listening / Speaking / Paused)
+        // Subtle status label (Listening / Speaking / Paused) — 12dp margin from waveform
         TextView label = new TextView(ctx);
         label.setText("Listening");
         label.setTextSize(11.8f);
@@ -580,12 +645,14 @@ public final class ZBoardRamblerOverlay {
         label.setMinWidth(Math.round(54f * d));
         LinearLayout.LayoutParams labelLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        labelLp.setMarginEnd(Math.round(6f * d));
+        labelLp.setMarginEnd(Math.round(12f * d));
         bar.addView(label, labelLp);
         sStatusRef = new WeakReference<>(label);
 
-        // Fluid dual-layer aurora ribbon + micro-bars visualizer
+        // Fluid dual-layer aurora ribbon + centered symmetric bars (6dp top/bottom padding)
         FluidVoiceWaveView wave = new FluidVoiceWaveView(ctx, d);
+        int wavePadV = Math.round(6f * d);
+        wave.setPadding(0, wavePadV, 0, wavePadV);
         LinearLayout.LayoutParams waveLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
         bar.addView(wave, waveLp);
         sWaveRef = new WeakReference<>(wave);
@@ -622,14 +689,14 @@ public final class ZBoardRamblerOverlay {
         label.setOnClickListener(togglePause);
         beacon.setOnClickListener(togglePause);
 
-        // Signature frosted-glass circular close button
+        // Signature frosted-glass circular close button — 12dp margin from waveform
         TextView closeBtn = new TextView(ctx);
         closeBtn.setText("\u2715");
         closeBtn.setGravity(Gravity.CENTER);
         closeBtn.setTextSize(12f);
         int cbSize = Math.round(26f * d);
         LinearLayout.LayoutParams closeLp = new LinearLayout.LayoutParams(cbSize, cbSize);
-        closeLp.setMarginStart(Math.round(8f * d));
+        closeLp.setMarginStart(Math.round(12f * d));
         closeBtn.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
             boolean wasActive = sVoiceActive && !sPaused;
@@ -902,9 +969,13 @@ public final class ZBoardRamblerOverlay {
         private static final int BAR_COUNT = 21;
         private static final int HALF_BARS = BAR_COUNT / 2;
 
+        private final Path clipPath = new Path();
         private final Path rearPath = new Path();
         private final Path midPath = new Path();
         private final Path frontPath = new Path();
+        private final RectF clipRect = new RectF();
+        private int clipW = -1;
+        private int clipH = -1;
         private final Paint auraPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint rearPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint midPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -932,17 +1003,18 @@ public final class ZBoardRamblerOverlay {
         private final Runnable frameRunnable = new Runnable() {
             @Override
             public void run() {
-                if (!running || !isAttachedToWindow()) {
+                if (!running || paused || !sShowing || !isAttachedToWindow()) {
                     running = false;
                     return;
                 }
                 long nowNs = System.nanoTime();
-                float dt = lastFrameNs == 0L ? 0.016f
-                        : Math.max(0.004f, Math.min(0.050f, (nowNs - lastFrameNs) / 1_000_000_000f));
+                float dt = lastFrameNs == 0L ? 0.033f
+                        : Math.max(0.016f, Math.min(0.066f, (nowNs - lastFrameNs) / 1_000_000_000f));
                 lastFrameNs = nowNs;
                 step(dt);
                 invalidate();
-                postOnAnimation(this);
+                // Throttle UI updates to ~30fps to cut battery drain dramatically vs 120fps vsync
+                postDelayed(this, WAVE_FRAME_INTERVAL_MS);
             }
         };
 
@@ -968,7 +1040,12 @@ public final class ZBoardRamblerOverlay {
 
         void setPaused(boolean paused) {
             this.paused = paused;
-            if (paused) peakHold = 0f;
+            if (paused) {
+                peakHold = 0f;
+                stopLoop();
+            } else if (sShowing) {
+                startLoop();
+            }
             invalidate();
         }
 
@@ -983,10 +1060,11 @@ public final class ZBoardRamblerOverlay {
         }
 
         void startLoop() {
-            if (running) return;
+            if (running || paused) return;
             running = true;
             lastFrameNs = 0L;
-            postOnAnimation(frameRunnable);
+            removeCallbacks(frameRunnable);
+            post(frameRunnable);
         }
 
         void stopLoop() {
@@ -1125,55 +1203,81 @@ public final class ZBoardRamblerOverlay {
             if (w <= 0 || h <= 0) return;
             ensureShaders(w);
 
-            float centerY = h * 0.5f;
-            float maxAmp = h * 0.42f;
+            int padT = getPaddingTop();
+            int padB = getPaddingBottom();
+            int innerH = Math.max(Math.round(8f * density), h - padT - padB);
+            float centerY = padT + innerH * 0.5f;
+            // Strict vertical bounds: max bar height ~24dp–28dp inside 36dp–40dp pill with 6dp padding
+            float maxFullBarH = Math.max(Math.round(24f * density), Math.min(Math.round(28f * density), innerH));
+            float maxAmp = maxFullBarH * 0.5f;
             float e = paused ? 0f : smoothedLevel;
 
-            // 1. Ambient glow bed strictly proportional to real voice amplitude
-            if (e > 0.03f) {
-                int a = Math.round(e * (dark ? 48f : 30f));
-                auraPaint.setColor(withAlpha(accentColor, a));
-                float hw = w * (0.20f + e * 0.28f);
-                float hh = Math.min(h * 0.46f, (5f + e * 14f) * density);
-                rect.set(w * 0.5f - hw, centerY - hh, w * 0.5f + hw, centerY + hh);
-                canvas.drawRoundRect(rect, hh, hh, auraPaint);
+            // Clip glow & waves cleanly to rounded pill bounds so nothing bleeds outside
+            if (clipW != w || clipH != h) {
+                clipW = w;
+                clipH = h;
+                clipPath.reset();
+                clipRect.set(0f, 0f, w, h);
+                clipPath.addRoundRect(clipRect, h * 0.5f, h * 0.5f, Path.Direction.CW);
             }
+            int saved = canvas.save();
+            canvas.clipPath(clipPath);
 
-            // 2. Three layered smooth harmonic aurora ribbons (flatten cleanly when silent!)
-            float idle = paused ? 0.4f * density : (0.9f + 0.35f * (float) Math.sin(phase * 0.85f)) * density;
-            buildSymmetricWave(rearPath, w, centerY, maxAmp * 0.96f, e, 3.2f, 0.0f, 1.35f, idle * 0.6f);
-            canvas.drawPath(rearPath, rearPaint);
+            try {
+                // 1. Ambient glow bed strictly proportional to real voice amplitude
+                if (e > 0.03f) {
+                    int a = Math.round(e * (dark ? 44f : 28f));
+                    auraPaint.setColor(withAlpha(accentColor, a));
+                    float hw = w * (0.20f + e * 0.26f);
+                    float hh = Math.min(maxAmp, (4f + e * 10f) * density);
+                    rect.set(w * 0.5f - hw, centerY - hh, w * 0.5f + hw, centerY + hh);
+                    canvas.drawRoundRect(rect, hh, hh, auraPaint);
+                }
 
-            buildSymmetricWave(midPath, w, centerY, maxAmp * 0.80f, e, 4.4f, 1.35f, 1.55f, idle * 0.85f);
-            canvas.drawPath(midPath, midPaint);
+                // 2. Three layered smooth harmonic aurora ribbons (flatten cleanly when silent!)
+                float idle = paused ? 0.4f * density : (0.75f + 0.25f * (float) Math.sin(phase * 0.85f)) * density;
+                buildSymmetricWave(rearPath, w, centerY, maxAmp * 0.92f, e, 3.2f, 0.0f, 1.45f, idle * 0.55f);
+                canvas.drawPath(rearPath, rearPaint);
 
-            buildSymmetricWave(frontPath, w, centerY, maxAmp * 0.62f, e, 5.6f, 2.75f, 1.85f, idle * 0.45f);
-            canvas.drawPath(frontPath, frontPaint);
+                buildSymmetricWave(midPath, w, centerY, maxAmp * 0.76f, e, 4.4f, 1.35f, 1.65f, idle * 0.75f);
+                canvas.drawPath(midPath, midPaint);
 
-            // 3. Serene center luminous thread (keeps UI unmistakably refined even in silence)
-            float lineAlpha = paused ? 0.22f : (0.45f + e * 0.55f);
-            crestPaint.setAlpha(Math.round(lineAlpha * 255));
-            canvas.drawLine(w * 0.04f, centerY, w * 0.96f, centerY, crestPaint);
+                buildSymmetricWave(frontPath, w, centerY, maxAmp * 0.58f, e, 5.6f, 2.75f, 1.90f, idle * 0.40f);
+                canvas.drawPath(frontPath, frontPaint);
 
-            // 4. Precision micro-bars floating softly inside the ribbon crest
-            float spanW = w * 0.84f;
-            float startX = (w - spanW) * 0.5f;
-            float step = spanW / BAR_COUNT;
-            float barW = Math.max(1.6f * density, Math.min(2.4f * density, step * 0.34f));
-            float corner = barW * 0.5f;
-            float minAmp = 1.15f * density;
-            float barMaxAmp = h * 0.34f;
+                // 3. Serene center luminous thread
+                float lineAlpha = paused ? 0.20f : (0.42f + e * 0.58f);
+                crestPaint.setAlpha(Math.round(lineAlpha * 255));
+                canvas.drawLine(w * 0.04f, centerY, w * 0.96f, centerY, crestPaint);
 
-            for (int i = 0; i < BAR_COUNT; i++) {
-                int dist = Math.abs(i - HALF_BARS);
-                float normDist = (float) dist / HALF_BARS;
-                float env = 1f - normDist * normDist * 0.68f;
-                float ampNorm = barLevels[dist] * env;
-                float amp = minAmp + (barMaxAmp - minAmp) * ampNorm;
-                float cx = startX + i * step + step * 0.5f;
-                rect.set(cx - barW * 0.5f, centerY - amp, cx + barW * 0.5f, centerY + amp);
-                canvas.drawRoundRect(rect, corner, corner,
-                        (ampNorm > 0.03f && !paused) ? barPaint : idleBarPaint);
+                // 4. Precision symmetric bars: 2.5dp width, 2.5dp gap, 4dp min idle, 24–28dp max, rounded caps
+                float barW = 2.5f * density;
+                float gap = 2.5f * density;
+                float pitch = barW + gap;
+                int maxBarsThatFit = Math.max(5, (int) Math.floor((w + gap) / pitch));
+                if ((maxBarsThatFit & 1) == 0) maxBarsThatFit--; // odd count so peak centers symmetrically!
+                int count = Math.min(BAR_COUNT, maxBarsThatFit);
+                int half = count / 2;
+                float totalBarsW = count * barW + (count - 1) * gap;
+                float startX = (w - totalBarsW) * 0.5f;
+                float corner = barW * 0.5f;
+                float minAmp = 2.0f * density; // 4dp total idle bar height
+                float barMaxAmp = maxAmp;
+
+                for (int i = 0; i < count; i++) {
+                    int dist = Math.abs(i - half);
+                    float normDist = half > 0 ? (float) dist / half : 0f;
+                    float env = 1f - normDist * normDist * 0.68f;
+                    int histIdx = Math.min(HALF_BARS, dist);
+                    float ampNorm = barLevels[histIdx] * env;
+                    float amp = minAmp + (barMaxAmp - minAmp) * ampNorm;
+                    float left = startX + i * pitch;
+                    rect.set(left, centerY - amp, left + barW, centerY + amp);
+                    canvas.drawRoundRect(rect, corner, corner,
+                            (ampNorm > 0.03f && !paused) ? barPaint : idleBarPaint);
+                }
+            } finally {
+                canvas.restoreToCount(saved);
             }
         }
 

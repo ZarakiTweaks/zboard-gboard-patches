@@ -34,6 +34,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import com.zboard.extension.drawable.CouiPanelContourDrawable;
 import com.zboard.extension.drawable.SafeBlurLayerDrawable;
 import com.zboard.extension.nativecore.ZBoardNativeCore;
+import com.zboard.extension.runtime.ZBoardKeyboardRuntime;
 import com.zboard.extension.theme.ZBoardPalette;
 import com.zboard.extension.theme.ZBoardPrefs;
 import com.zboard.extension.wallpaper.ZBoardWallpaperManager;
@@ -52,9 +53,12 @@ import com.zboard.extension.wallpaper.ZBoardWallpaperManager;
 public final class ZBoardBlurController {
     private static final String TAG = "ZBoardBlur";
     private static final int MAX_BLUR_FAILURES = 3;
+    private static final long BLUR_RETRY_COOLDOWN_MS = 2000L;
 
     private static final AtomicBoolean HIDDEN_API_READY = new AtomicBoolean();
     private static final AtomicInteger BLUR_FAILURES = new AtomicInteger();
+    private static volatile long sLastBlurFailureMs;
+    private boolean blurRetryPending;
 
     private View blurRoot;
     private Object blurWindowToken;
@@ -113,6 +117,39 @@ public final class ZBoardBlurController {
 
     public static void resetBlurFailures() {
         BLUR_FAILURES.set(0);
+        sLastBlurFailureMs = 0L;
+    }
+
+    private static boolean canAttemptBlur() {
+        if (BLUR_FAILURES.get() < MAX_BLUR_FAILURES) {
+            return true;
+        }
+        // Never permanently lock blur to opaque until force-stop: auto-recover after cooldown.
+        long now = SystemClock.uptimeMillis();
+        if (now - sLastBlurFailureMs >= BLUR_RETRY_COOLDOWN_MS) {
+            resetBlurFailures();
+            return true;
+        }
+        return false;
+    }
+
+    private static void recordBlurFailure() {
+        BLUR_FAILURES.incrementAndGet();
+        sLastBlurFailureMs = SystemClock.uptimeMillis();
+    }
+
+    private void scheduleBlurRetry(View root) {
+        if (blurRetryPending || root == null) return;
+        blurRetryPending = true;
+        root.postDelayed(() -> {
+            blurRetryPending = false;
+            try {
+                if (root.isAttachedToWindow() && root.getVisibility() == View.VISIBLE) {
+                    ZBoardKeyboardRuntime.forceRefreshActiveSession();
+                }
+            } catch (Throwable ignored) {
+            }
+        }, 120L);
     }
 
     public boolean isCoexistingWithExternalBlur() {
@@ -183,7 +220,7 @@ public final class ZBoardBlurController {
 
         boolean wantBlur = cfg.effectiveBlur(keyboardRoot.getContext())
                 && isCrossWindowBlurSupported(keyboardRoot.getContext())
-                && BLUR_FAILURES.get() < MAX_BLUR_FAILURES;
+                && canAttemptBlur();
 
         if (!externalBlur) {
             boolean wantNav = isDocked && cfg.seamlessNavBar && inputView != null
@@ -225,8 +262,11 @@ public final class ZBoardBlurController {
             ZBoardPrefs.Config cfg,
             boolean dark) {
         Object token = root.getWindowToken();
+        boolean tokenInvalidated = (token == null && blurWindowToken != null)
+                || (token != null && blurWindowToken == null && rawBlurDrawable != null)
+                || (token != null && blurWindowToken != null && token != blurWindowToken);
         boolean rootChanged = (blurRoot != root)
-                || (token != null && blurWindowToken != null && token != blurWindowToken)
+                || tokenInvalidated
                 || (wallpaperCompositeBg != null && root.getBackground() != wallpaperCompositeBg)
                 || (wallpaperCompositeBg == null && compositeBackground != null && root.getBackground() != compositeBackground);
 
@@ -238,6 +278,14 @@ public final class ZBoardBlurController {
             originalRootOutlineProvider = root.getOutlineProvider();
             originalRootClipToOutline = root.getClipToOutline();
             firstCommitScheduled = false;
+        }
+
+        // Re-assert visibility on cached BackgroundBlurDrawable after resume/background/screen-off.
+        if (rawBlurDrawable != null && !rawBlurDrawable.isVisible()) {
+            try {
+                rawBlurDrawable.setVisible(true, false);
+            } catch (Throwable ignored) {
+            }
         }
 
         // Synchronize blur/skin bounds & outline whenever layout dimensions change (e.g., ?123 switch).
@@ -303,9 +351,12 @@ public final class ZBoardBlurController {
                     if (compositeBackground == null) {
                         compositeBackground = new SafeBlurLayerDrawable(rawBlurDrawable, panelTintDrawable);
                         compositeBackground.setBlurFailureListener(err -> {
-                            BLUR_FAILURES.incrementAndGet();
-                            Log.w(TAG, "BackgroundBlurDrawable draw failed; falling back", err);
-                            root.post(this::restoreRootBackgroundIfOwned);
+                            recordBlurFailure();
+                            Log.w(TAG, "BackgroundBlurDrawable draw failed; scheduling recovery", err);
+                            root.post(() -> {
+                                restoreRootBackgroundIfOwned();
+                                scheduleBlurRetry(root);
+                            });
                         });
                     }
                     if (appliedBlurRadius != blurRadiusPx
@@ -354,9 +405,12 @@ public final class ZBoardBlurController {
                 if (compositeBackground == null) {
                     compositeBackground = new SafeBlurLayerDrawable(rawBlurDrawable, panelTintDrawable);
                     compositeBackground.setBlurFailureListener(err -> {
-                        BLUR_FAILURES.incrementAndGet();
-                        Log.w(TAG, "BackgroundBlurDrawable draw failed; falling back", err);
-                        root.post(this::restoreRootBackgroundIfOwned);
+                        recordBlurFailure();
+                        Log.w(TAG, "BackgroundBlurDrawable draw failed; scheduling recovery", err);
+                        root.post(() -> {
+                            restoreRootBackgroundIfOwned();
+                            scheduleBlurRetry(root);
+                        });
                     });
                 }
                 boolean blurConfigChanged = appliedBlurRadius != blurRadiusPx
@@ -377,12 +431,16 @@ public final class ZBoardBlurController {
                     compositeBackground.invalidateSelf();
                 }
             } else {
-                // Blur drawable unavailable on this device: apply frosted solid tint cleanly
+                // Blur drawable unavailable on this layout pass: apply tinted surface temporarily
+                // and schedule a clean retry instead of permanently locking to opaque.
                 if (root.getBackground() != panelTintDrawable) {
                     root.setBackground(panelTintDrawable);
                 }
                 appliedTopRadius = topRadius;
                 appliedBottomRadius = bottomRadius;
+                if (token != null) {
+                    scheduleBlurRetry(root);
+                }
             }
         } else {
             // Solid tier: remove blur layer if active, keep rounded panel tint
