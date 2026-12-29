@@ -6,18 +6,17 @@
 
 **Z-Board** is a customized, frosted-glass keyboard built on Gboard (`com.zboard.gboard`) with a **hybrid Java + Rust native core** (`libzboard_core.so`, `arm64-v8a`), targeting **Android 12–16** with **16 KB ELF page alignment**.
 
-## Highlights in v3.0.0
+## Highlights in v3.2.1
 
-- **Native Rust Core (`libzboard_core.so`)**: Pure-Rust, zero-dependency JNI library (`opt-level = 3`, LTO, stripped, `aarch64-linux-android31`) powering **StackBlur** wallpaper processing and analytical **damped spring math**, with automatic pure-Java fallback.
-- **Android 12–16 Compatible**: Strict 16 KB ELF `LOAD` segment alignment (`-Wl,-z,max-page-size=16384`) and `zipalign -P 16 4` packaging.
-- **Numbers & Symbols (`?123` / `=\<`) Fix**: Keeps custom skins applied across layout swaps that share dimensions and resets in-flight spring animations cleanly.
-- **Skin Persistence**: Hardened `onServiceStartInputView()` lifecycle to re-bind observers and immediately re-apply the skin when Gboard recycles views across apps/fields.
-- **Emoji Row Layering & Display Fix**: Enforces `translationZ = 0f` on the skin/blur root so the emoji strip always renders above the wallpaper/glass layer, skips emoji/media views in recursive styling, and retries one-time fast-access bar initialization after device unlock.
-- **Dark / OLED Dictionary & Spell-Check Popup**: Pure OLED dark surface (`#0B0B0E`), high-contrast light text, and dynamic Monet accent highlights (suggestion strip left untouched).
-- **Live Settings & Blur Controls**: Immediate refresh on every toggle, slider, swatch, and reset; invalidated frosted-glass layer redraws; safe preference reads (`ZBoardPrefs`) preventing resets to defaults.
-- **Custom Wallpaper Support**: Pick any image with async off-UI-thread import, EXIF orientation correction, Rust-accelerated blur (`0–25px`), opacity (`0–100%`), and adaptive Light/Dark readability dim (`0–80%`).
-- **Built-in GitHub App Updater**: Check for the latest Z-Board release right inside Z-Board Tweaks settings.
-- **Battery Drain Fixes**: Detaches `OnPreDrawListener` when hidden, refreshes visual tier on Battery Saver changes, and recovers from transient blur failures.
+- **Native Rust Core (`libzboard_core.so` v3.2.1)**: Pure-Rust, zero-dependency JNI library (`opt-level = 3`, LTO, stripped, `aarch64-linux-android31`, 16 KB aligned) powering **StackBlur** wallpaper processing, analytical **damped spring math**, the **0.5s fade-blur window-switch animation curve**, **AI squircle color/contrast calculation**, and **ARGB blending**, using zero-copy `SetIntArrayRegion` with automatic pure-Java fallback.
+- **0.5s Smooth Fade-Blur Window Transitions**: C²-continuous quintic fade, subtle frosted blur bloom, and micro-scale settle when switching keyboard windows (`ABC` ↔ `?123` ↔ Symbols ↔ Emoji ↔ Toolbox ↔ Writing Tools), skipped automatically in Power Saver / reduced motion.
+- **AI Writer (Writing Tools & Proofread)**: Integrated Writing Tools panel styled with uniform rounded frosted-glass squircles. Selected/active options render with a vibrant **blue background** and crisp **pure white (`#FFFFFF`) icon & text**, plus Monet-synced primary **`Use this`** CTA button.
+- **Z Rambler Voice Waveform**: Real-time voice-synced aurora waveform overlay over the suggestion strip with dBFS audio curve and callback-scoped start/stop handling.
+- **Android 12–16 Compatible**: Strict 16 KB ELF `LOAD` segment alignment (`-Wl,-z,max-page-size=16384`), `zipalign -P 16 4`, and Android 16 live frosted-glass backdrop blur via bundled `HiddenApiBypass`.
+- **Battery Backup Optimizations**: Zero idle `Choreographer` ticks or background timers, blur radius updates sent to SurfaceFlinger only when integer values change, reused `int[4]` JNI buffers, cached `MaterialButton` reflection handles, and `OnPreDrawListener` detached when hidden.
+- **Theme Persistence, `?123`, Emoji Layering & OLED Popups**: Keeps custom skins across layout swaps and view recycling, keeps the emoji strip strictly above the blur/wallpaper root (`translationZ = 0f`), and styles dictionary/spell-check popups for pure OLED dark mode.
+- **Custom Wallpaper Support**: Async off-UI-thread import with EXIF orientation correction, Rust-accelerated blur (`0–25px`), opacity (`0–100%`), and adaptive Light/Dark readability dim (`0–80%`).
+- **Settings Import/Export & GitHub Updater**: JSON backup/restore of tweaks plus built-in GitHub release checker right inside Z-Board Tweaks settings.
 
 ## Download
 

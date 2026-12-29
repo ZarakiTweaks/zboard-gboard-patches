@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-23T15:39:00",
-  "description": "### Z-Board v1.6.7\n\n* **Fix Stickers/GIF Overlap With Calculator Answer**: Widened center strip hide bounds (`14%–86%`), skips outer left toolbox & right mic edges cleanly, and re-applies `hideCenterStripSiblings(...)` once after layout so Stickers/GIF/Clipboard icons never pop back over the answer capsule.",
-  "download_url": "https://github.com/ZarakiTweaks/zboard-gboard-patches/releases/download/v1.6.7/patches-1.6.7.mpp",
+  "created_at": "2026-12-29T18:41:30",
+  "description": "### Z-Board v3.2.1\n\n* **AI Writer (Writing Tools) Squircle UI**: Uniform rounded frosted-glass squircles; selected option uses a vibrant blue background with crisp pure white icon and text.\n* **0.5s Smooth Fade-Blur Transitions**: Rust-powered C2-continuous fade-blur animation on keyboard window switches (battery-optimized, skipped in Power Saver / reduced motion).\n* **Rust Native Core v3.2.1 (16 KB aligned)**: Added fade-blur curve math, AI squircle color contrast, and ARGB blending with zero-copy `SetIntArrayRegion` and fixed JNI table indices.\n* **Z Rambler & Android 16 Live Blur**: Voice-synced aurora waveform and bundled `HiddenApiBypass`.",
+  "download_url": "https://github.com/ZarakiTweaks/zboard-gboard-patches/releases/download/v3.2.1/patches-3.2.1.mpp",
   "signature_download_url": "",
-  "version": "1.6.7"
+  "version": "3.2.1"
 }
