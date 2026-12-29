@@ -14,7 +14,10 @@ import android.graphics.drawable.LayerDrawable;
 import android.graphics.Bitmap;
 import android.inputmethodservice.InputMethodService;
 import android.os.Build;
+import android.os.PowerManager;
+import android.os.SystemClock;
 import android.util.Log;
+import android.view.Choreographer;
 import android.view.View;
 import android.view.ViewOutlineProvider;
 import android.view.Window;
@@ -22,12 +25,15 @@ import android.view.WindowManager;
 
 import org.lsposed.hiddenapibypass.HiddenApiBypass;
 
+import java.lang.ref.WeakReference;
 import java.lang.reflect.Method;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import com.zboard.extension.drawable.CouiPanelContourDrawable;
 import com.zboard.extension.drawable.SafeBlurLayerDrawable;
+import com.zboard.extension.nativecore.ZBoardNativeCore;
 import com.zboard.extension.theme.ZBoardPalette;
 import com.zboard.extension.theme.ZBoardPrefs;
 import com.zboard.extension.wallpaper.ZBoardWallpaperManager;
@@ -86,6 +92,24 @@ public final class ZBoardBlurController {
 
     private boolean coexistingWithExternalBlur;
     private boolean firstCommitScheduled;
+
+    // 0.5s (500ms) battery-optimized fade-blur window-switch transition state (zero idle cost).
+    private static final int SWITCH_DURATION_MS = 500;
+    private static final long SWITCH_MIN_COOLDOWN_MS = 110L;
+    private final int[] switchFrameBuf = new int[4];
+    private final Rect switchVeilBounds = new Rect();
+    private ColorDrawable switchVeilDrawable;
+    private WeakReference<View> switchVeilHost;
+    private WeakReference<View>[] switchTargets;
+    private boolean switchAnimRunning;
+    private boolean switchAnimDark;
+    private int switchBaseBlurPx;
+    private int switchLastAppliedBlurPx = -1;
+    private long switchStartMs;
+    private long switchLastTriggerMs;
+    private float switchTopRadius;
+    private float switchBottomRadius;
+    private final Choreographer.FrameCallback switchFrameCallback = this::onSwitchAnimationFrame;
 
     public static void resetBlurFailures() {
         BLUR_FAILURES.set(0);
@@ -548,10 +572,183 @@ public final class ZBoardBlurController {
     }
 
     public void clearAll() {
+        clearWindowSwitchTransition();
         clearPanelContourOverlay();
         clearNavigationStrip();
         restoreRootBackgroundIfOwned();
         coexistingWithExternalBlur = false;
+    }
+
+    /**
+     * Triggers a smooth 0.5s (500ms) fade-blur transition when switching keyboard windows
+     * (e.g. ABC <-> ?123 <-> Emoji <-> Toolbox <-> Writing Tools).
+     * Automatically skipped in Power Saver / reduced-motion mode, and stops immediately at 500ms
+     * for zero idle battery drain.
+     */
+    @SuppressWarnings("unchecked")
+    public void triggerWindowSwitchTransition(
+            View root,
+            List<WeakReference<View>> bodyAreas,
+            ZBoardPrefs.Config cfg,
+            ZBoardPalette palette) {
+        if (root == null || !root.isAttachedToWindow() || !cfg.enabled) return;
+        long now = SystemClock.uptimeMillis();
+        if (now - switchLastTriggerMs < SWITCH_MIN_COOLDOWN_MS) return;
+
+        Context ctx = root.getContext();
+        // Battery saver & animator scale guard
+        try {
+            PowerManager pm = ctx.getSystemService(PowerManager.class);
+            if (pm != null && pm.isPowerSaveMode()) return;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                    && android.animation.ValueAnimator.getDurationScale() <= 0f) {
+                return;
+            }
+        } catch (Throwable ignored) {
+        }
+
+        // Cancel any previous in-flight transition cleanly before starting the new one.
+        clearWindowSwitchTransition();
+
+        int w = root.getWidth();
+        int h = root.getHeight();
+        if (w <= 0 || h <= 0) return;
+
+        switchLastTriggerMs = now;
+        switchStartMs = now;
+        switchAnimDark = palette.dark;
+        switchBaseBlurPx = (cfg.effectiveBlur(ctx) && rawBlurDrawable != null) ? Math.max(0, appliedBlurRadius) : 0;
+        switchLastAppliedBlurPx = -1;
+        switchTopRadius = appliedTopRadius;
+        switchBottomRadius = appliedBottomRadius;
+
+        // Capture visible body views (or fall back to root children) for gentle fade/scale settle.
+        int count = bodyAreas != null ? bodyAreas.size() : 0;
+        if (count > 0) {
+            switchTargets = new WeakReference[count];
+            for (int i = 0; i < count; i++) {
+                switchTargets[i] = bodyAreas.get(i);
+            }
+        } else {
+            switchTargets = null;
+        }
+
+        // Install a single hardware-composited veil drawable in root's overlay (reused across switches).
+        if (switchVeilDrawable == null) {
+            switchVeilDrawable = new ColorDrawable();
+        }
+        int baseRgb = palette.dark ? 0x0B0E14 : 0xF5F7FC;
+        switchVeilDrawable.setColor(baseRgb);
+        switchVeilDrawable.setAlpha(palette.dark ? 92 : 66);
+        switchVeilBounds.set(0, 0, w, h);
+        switchVeilDrawable.setBounds(switchVeilBounds);
+        try {
+            root.getOverlay().add(switchVeilDrawable);
+            switchVeilHost = new WeakReference<>(root);
+        } catch (Throwable ignored) {
+            switchVeilHost = null;
+        }
+
+        switchAnimRunning = true;
+        // Apply frame 0 synchronously so there is zero 1-frame snap.
+        onSwitchAnimationFrame(0L);
+    }
+
+    private void onSwitchAnimationFrame(long frameTimeNanos) {
+        if (!switchAnimRunning) return;
+        View host = switchVeilHost != null ? switchVeilHost.get() : blurRoot;
+        if (host == null || !host.isAttachedToWindow()) {
+            clearWindowSwitchTransition();
+            return;
+        }
+        int elapsedMs = (int) Math.max(0L, SystemClock.uptimeMillis() - switchStartMs);
+        boolean active = ZBoardNativeCore.computeWindowFadeBlurFrame(
+                elapsedMs, SWITCH_DURATION_MS, switchBaseBlurPx, switchAnimDark, switchFrameBuf);
+
+        float contentAlpha = switchFrameBuf[0] / 1000f;
+        int nextBlurPx = Math.round(switchFrameBuf[1] / 1000f);
+        float veilAlpha = switchFrameBuf[2] / 1000f;
+        float scale = switchFrameBuf[3] / 1000f;
+
+        // Apply fade & subtle depth settle to body areas
+        if (switchTargets != null) {
+            for (int i = 0; i < switchTargets.length; i++) {
+                WeakReference<View> ref = switchTargets[i];
+                View v = ref != null ? ref.get() : null;
+                if (v != null && v.isAttachedToWindow() && v.getVisibility() == View.VISIBLE) {
+                    v.setAlpha(contentAlpha);
+                    v.setScaleX(scale);
+                    v.setScaleY(scale);
+                }
+            }
+        }
+
+        // Apply smooth frosted veil decay
+        if (switchVeilDrawable != null) {
+            int alphaInt = Math.max(0, Math.min(255, Math.round(veilAlpha * 255f)));
+            switchVeilDrawable.setAlpha(alphaInt);
+            int w = host.getWidth();
+            int h = host.getHeight();
+            if (switchVeilBounds.width() != w || switchVeilBounds.height() != h) {
+                switchVeilBounds.set(0, 0, w, h);
+                switchVeilDrawable.setBounds(switchVeilBounds);
+            }
+        }
+
+        // Battery optimization: only push blur radius changes to SurfaceFlinger when integer radius differs!
+        if (switchBaseBlurPx > 0 && rawBlurDrawable != null && nextBlurPx != switchLastAppliedBlurPx) {
+            switchLastAppliedBlurPx = nextBlurPx;
+            configureBlurDrawable(rawBlurDrawable, Math.max(1, nextBlurPx),
+                    switchTopRadius, switchTopRadius, switchBottomRadius, switchBottomRadius);
+        }
+
+        if (active) {
+            Choreographer.getInstance().postFrameCallback(switchFrameCallback);
+        } else {
+            clearWindowSwitchTransition();
+        }
+    }
+
+    public void clearWindowSwitchTransition() {
+        if (switchAnimRunning) {
+            try {
+                Choreographer.getInstance().removeFrameCallback(switchFrameCallback);
+            } catch (Throwable ignored) {
+            }
+            switchAnimRunning = false;
+        }
+        // Always restore body alpha & scale cleanly to 1.0f
+        if (switchTargets != null) {
+            for (int i = 0; i < switchTargets.length; i++) {
+                WeakReference<View> ref = switchTargets[i];
+                View v = ref != null ? ref.get() : null;
+                if (v != null) {
+                    if (v.getAlpha() != 1f) v.setAlpha(1f);
+                    if (v.getScaleX() != 1f) v.setScaleX(1f);
+                    if (v.getScaleY() != 1f) v.setScaleY(1f);
+                }
+            }
+            switchTargets = null;
+        }
+        // Remove veil overlay cleanly
+        if (switchVeilHost != null && switchVeilDrawable != null) {
+            View host = switchVeilHost.get();
+            if (host != null) {
+                try {
+                    host.getOverlay().remove(switchVeilDrawable);
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+        switchVeilHost = null;
+        // Restore exact configured blur radius if animation ended early
+        if (switchBaseBlurPx > 0 && rawBlurDrawable != null
+                && switchLastAppliedBlurPx != switchBaseBlurPx && appliedBlurRadius > 0) {
+            configureBlurDrawable(rawBlurDrawable, appliedBlurRadius,
+                    appliedTopRadius, appliedTopRadius, appliedBottomRadius, appliedBottomRadius);
+        }
+        switchBaseBlurPx = 0;
+        switchLastAppliedBlurPx = -1;
     }
 
     private void clearPanelContourOverlay() {
